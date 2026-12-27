@@ -1,5 +1,6 @@
 import '@fontsource-variable/archivo/index.css';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import logo from '../assets/logo-on-dark.svg';
 import { ExercisesScreen } from '../exercises/ExercisesScreen';
 import { HomeScreen } from '../home/HomeScreen';
 import { HistoryScreen } from '../history/HistoryScreen';
@@ -68,7 +69,7 @@ export function MainScreen({ uid, data, actions, account }: { uid: string; data:
     <UnitContext value={profile.unit}>
       <div className="flex h-dvh bg-app font-app leading-[1.35] text-ink tabular-nums scheme-dark [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-main [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
         <nav aria-label="Main" className="hidden w-50 flex-none flex-col gap-1 bg-card px-3 py-6 lg:flex">
-          <span className="px-3 pb-4 text-[1.375rem] font-extrabold">FitApp</span>
+          <img src={logo} alt="FitApp" className="mx-3 mb-5 w-35" />
           {tabs(true)}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
