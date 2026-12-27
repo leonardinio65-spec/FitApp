@@ -43,8 +43,11 @@ export function Toast({ text, onUndo }: { text: string; onUndo?: () => void }) {
   );
 }
 
-export function AskDialog({ title, text, yes, no = 'Cancel', onYes, onNo }: {
-  title: string; text: string; yes: string; no?: string; onYes: () => void; onNo: () => void;
+export function AskDialog({ title, text, yes, no = 'Cancel', look = 'danger', onYes, onNo }: {
+  title: string; text: string; yes: string; no?: string;
+  /** Red for deleting and discarding. */
+  look?: 'danger' | 'outline';
+  onYes: () => void; onNo: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -55,7 +58,7 @@ export function AskDialog({ title, text, yes, no = 'Cancel', onYes, onNo }: {
         <h2 id="ask-title" className="text-[1.375rem] font-extrabold">{title}</h2>
         <p className="mb-2.5 text-dim">{text}</p>
         <button type="button" onClick={onNo} className="min-h-14 rounded-2xl bg-ink font-extrabold text-app">{no}</button>
-        <Button look="danger" onClick={onYes}>{yes}</Button>
+        <Button look={look} onClick={onYes}>{yes}</Button>
       </div>
     </dialog>
   );

@@ -1,26 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Route } from '../app/route';
 import { AppActions } from '../app/types';
-import { countWorkSets, describeRecord, fieldsOf, formatDay, formatMinutes, formatNumber, formatPace, MONTHS, plural } from '../log/format';
+import { describeRecord, fieldsOf, formatDay, formatMinutes, formatNumber, formatPace, MONTHS, plural } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { AskDialog, BackTo, BottomBar, Button, CARD, Choice, FIELD, Icon, PAGE, TITLE, Toast, WIDE } from '../log/ui';
 import { Catalog, searchExercises } from '../training/catalog';
 import { newRecords } from '../training/records';
 import { confirmed } from '../training/storage';
+import { isRun, summarise } from '../training/summary';
 import { LoggedSet, Workout } from '../training/workout';
 import { Calendar, GymMark, RunMark } from './Calendar';
 
 const LIST: Route = { tab: 'History', view: 'list' };
-
-const isRun = (s: LoggedSet, catalog: Catalog) => (catalog.loadOf(s.exerciseId) ?? (s.distanceKm ? 'run' : '')) === 'run';
-const sum = (sets: LoggedSet[], field: 'distanceKm' | 'minutes') => sets.reduce((total, s) => total + (s[field] ?? 0), 0);
-
-/** A workout can have both gym exercises and a run. */
-function summarise(workout: Workout, catalog: Catalog) {
-  const runs = workout.sets.filter(s => isRun(s, catalog));
-  const gym = workout.sets.filter(s => !isRun(s, catalog));
-  return { hasGym: gym.length > 0, hasRun: runs.length > 0, workSets: countWorkSets({ ...workout, sets: gym }), km: sum(runs, 'distanceKm'), minutes: sum(runs, 'minutes') };
-}
 
 interface Props {
   route: Route;

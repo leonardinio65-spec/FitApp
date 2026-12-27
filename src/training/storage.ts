@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromServer, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import type { WeightDay } from './bodyWeight';
 import { Draft } from './draft';
 import type { ImportData } from './importBackup';
 import { byNewest, CustomExercise, Plan, Profile, Workout } from './workout';
@@ -42,6 +43,23 @@ export const watchExercises = (db: Firestore, uid: string, onChange: (exercises:
 
 export const saveExercise = (db: Firestore, uid: string, exercise: CustomExercise) =>
   setDoc(doc(db, 'users', uid, 'exercises', exercise.id), exercise);
+
+/** The day is the document's name, so there is only one weight per day. */
+export const watchWeights = (db: Firestore, uid: string, onChange: (weights: WeightDay[]) => void, onError: OnError) =>
+  onSnapshot(collection(db, 'users', uid, 'weights'), snapshot => {
+    if (snapshot.empty && snapshot.metadata.fromCache) return;
+    onChange(snapshot.docs.map(d => ({ day: d.id, kg: d.data().kg as number })).sort((a, b) => a.day.localeCompare(b.day)));
+  }, onError);
+
+/** When an entry moves to another day, both changes happen together or not at all. */
+export function saveWeight(db: Firestore, uid: string, { day, kg }: WeightDay, from?: string) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid, 'weights', day), { kg });
+  if (from && from !== day) batch.delete(doc(db, 'users', uid, 'weights', from));
+  return batch.commit();
+}
+
+export const deleteWeight = (db: Firestore, uid: string, day: string) => deleteDoc(doc(db, 'users', uid, 'weights', day));
 
 export const watchProfile = (db: Firestore, uid: string, onChange: (profile: Profile) => void, onError: OnError) =>
   onSnapshot(doc(db, 'users', uid), d => { if (d.exists()) onChange(d.data() as Profile); }, onError);

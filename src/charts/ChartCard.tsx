@@ -3,14 +3,19 @@ import { formatNumber } from '../log/format';
 import { Button, CARD } from '../log/ui';
 import { ticksFor } from './scale';
 
-export interface ChartPoint {
+interface DayValue {
   /** Calendar day, YYYY-MM-DD. */
   day: string;
   value: number;
+}
+
+export interface ChartPoint extends DayValue {
   /** The same result in words, such as "Mon 21 Dec: 60 kg × 8". */
   text: string;
 }
 
+/** An average line stops where more than this many days are missing. */
+const LONGEST_GAP = 3;
 const HEIGHT = 190;
 const TOP = 14;
 const BOTTOM = HEIGHT - 24;
@@ -31,8 +36,8 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-function LineChart({ points, estimate, label, chosen, onChoose }: {
-  points: ChartPoint[]; estimate: boolean; label: string; chosen: number | null; onChoose: (index: number) => void;
+function LineChart({ points, average, estimate, label, chosen, onChoose }: {
+  points: ChartPoint[]; average?: DayValue[]; estimate: boolean; label: string; chosen: number | null; onChoose: (index: number) => void;
 }) {
   const [ref, width] = useWidth();
   const right = width - 42;
@@ -41,7 +46,7 @@ function LineChart({ points, estimate, label, chosen, onChoose }: {
   const x = (day: number) => 14 + ((day - first) / Math.max(1, last - first)) * (right - 22);
   const y = (value: number) => BOTTOM - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * (BOTTOM - TOP);
   const places = points.map(p => ({ x: x(dayNumber(p.day)), y: y(p.value) }));
-  const colour = estimate ? 'var(--color-second)' : 'var(--color-main)';
+  const colour = estimate || average ? 'var(--color-second)' : 'var(--color-main)';
   // Never more dates than days, or the same date would appear twice.
   const count = Math.min(4, last - first + 1);
   const dates = count === 1 ? [first] : Array.from({ length: count }, (_, i) => Math.round(first + ((last - first) * i) / (count - 1)));
@@ -65,21 +70,33 @@ function LineChart({ points, estimate, label, chosen, onChoose }: {
         {dates.map((d, i) => (
           <text key={d} x={x(d)} y={HEIGHT - 4} textAnchor={i === 0 ? 'start' : i === dates.length - 1 ? 'end' : 'middle'} className="fill-dim text-[12px]">{shortDay(d)}</text>
         ))}
-        <path d={places.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')} fill="none" stroke={colour} strokeWidth="2.5" strokeDasharray={estimate ? '4 5' : undefined} />
+        {!average && <path d={places.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')} fill="none" stroke={colour} strokeWidth="2.5" strokeDasharray={estimate ? '4 5' : undefined} />}
         {places.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={i === chosen ? 7 : 4} strokeWidth="2" fill={estimate ? 'var(--color-card)' : colour}
+          <circle key={i} cx={p.x} cy={p.y} r={i === chosen ? 7 : average ? 2.5 : 4} strokeWidth={average && i !== chosen ? 0 : 2} fill={estimate ? 'var(--color-card)' : colour}
             stroke={i === chosen ? 'var(--color-ink)' : estimate ? colour : 'var(--color-card)'} />
         ))}
+        {average && (
+          <path fill="none" className="stroke-main" strokeWidth="2.5" d={average.map((p, i) => {
+            const starts = i === 0 || dayNumber(p.day) - dayNumber(average[i - 1].day) > LONGEST_GAP;
+            return `${starts ? 'M' : 'L'}${x(dayNumber(p.day))} ${y(p.value)}`;
+          }).join('')} />
+        )}
       </svg>
     </div>
   );
 }
 
 /** A chart with its latest value, an explanation, and the same numbers as a list. */
-export function ChartCard({ title, points, unit, prefix = '', estimate = false, latest, empty, info }: {
+export function ChartCard({ title, points, average, value, single = 'One result so far. The line starts with the second.', unit, prefix = '', estimate = false, latest, empty, info }: {
   title: string;
   /** Oldest first. */
   points: ChartPoint[];
+  /** Drawn as a line through single dots. The points themselves are then not connected. */
+  average?: DayValue[];
+  /** The big number, when it isn't the last point. */
+  value?: number;
+  /** Shown under a chart with one point. */
+  single?: string;
   unit: string;
   prefix?: string;
   /** Estimates look different: dashed, blue and labelled. */
@@ -112,15 +129,21 @@ export function ChartCard({ title, points, unit, prefix = '', estimate = false, 
       {points.length === 0 ? <p className="text-dim">{empty}</p> : (
         <>
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[1.75rem] leading-tight font-extrabold">{prefix}{formatNumber(points[points.length - 1].value)}</span>
+            <span className="text-[1.75rem] leading-tight font-extrabold">{prefix}{formatNumber(value ?? points[points.length - 1].value)}</span>
             <span className="font-bold">{unit}</span>
             <span className="text-sm text-dim">{latest}</span>
           </p>
-          <LineChart points={points} estimate={estimate} label={`${title}, ${points.length} ${points.length === 1 ? 'result' : 'results'}`}
+          <LineChart points={points} average={average} estimate={estimate} label={`${title}, ${points.length} ${points.length === 1 ? 'result' : 'results'}`}
             chosen={chosen} onChoose={i => setChosen(i === chosen ? null : i)} />
           <p aria-live="polite" className="text-[0.9375rem] font-semibold">
-            {picked?.text ?? (points.length > 1 ? 'Tap a point to see its date and value.' : 'One result so far. The line starts with the second.')}
+            {picked?.text ?? (points.length > 1 ? 'Tap a point to see its date and value.' : single)}
           </p>
+          {average && (
+            <p className="flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
+              <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full bg-second" />Single days</span>
+              <span className="flex items-center gap-2"><span aria-hidden="true" className="h-[3px] w-5 bg-main" />7-day average</span>
+            </p>
+          )}
           {points.length > 1 && (
             <Button look="link" className="self-start text-[0.9375rem]" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>{listOpen ? 'Hide the list' : 'Show as a list'}</Button>
           )}

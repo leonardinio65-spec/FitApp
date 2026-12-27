@@ -65,13 +65,19 @@ const EARLIER = Array.from({ length: 9 }, (_, i) => i + 1).flatMap(w => [
   workout('Easy run', 7 + 7 * w, [['running', [[6 - Math.floor(w / 4), 37 - Math.floor(w / 4) * 6 + w / 4, 5]]]]),
 ]);
 
+/** Three months of weights with some missed days. */
+const WEIGHTS = Array.from({ length: 88 }, (_, i) => 88 - i)
+  .filter(ago => ago % 9 !== 4 && ago % 13 !== 6 && (ago <= 38 || ago >= 43))
+  .map(ago => ({ day: day(ago), kg: Math.round((68.1 + ago * 0.027 + 0.45 * Math.sin(ago * 2.4)) * 10) / 10 }));
+
 function Preview() {
   const isNew = options.has('new');
   const [data, setData] = useState<AppData>({
     workouts: isNew ? [] : [...SAMPLES, ...EARLIER].sort(byNewest),
     plans: isNew ? [] : PLANS,
     exercises: [],
-    profile: { name: 'Sam', unit: 'kg', createdAt: 0, setupDone: true, showRpe: !options.has('norpe') },
+    weights: isNew ? [] : WEIGHTS,
+    profile: { name: 'Sam', unit: 'kg', createdAt: 0, setupDone: true, showRpe: !options.has('norpe'), ...(options.has('targets') && { muscleTargets: { Chest: 6, Lats: 6, Quads: 3 }, weeklyKmTarget: 20 }) },
   });
   const [actions] = useState((): AppActions => {
     const change = async (next: (old: AppData) => Partial<AppData>) => {
@@ -86,6 +92,10 @@ function Preview() {
       savePlan: p => change(d => ({ plans: put(d.plans, p).sort((a, b) => a.name.localeCompare(b.name)) })),
       deletePlan: id => change(d => ({ plans: d.plans.filter(p => p.id !== id) })),
       saveExercise: e => change(d => ({ exercises: put(d.exercises, e) })),
+      saveWeight: (w, from) => change(d => ({
+        weights: [...d.weights.filter(x => x.day !== w.day && x.day !== from), w].sort((a, b) => a.day.localeCompare(b.day)),
+      })),
+      deleteWeight: gone => change(d => ({ weights: d.weights.filter(w => w.day !== gone) })),
       updateProfile: p => change(d => ({ profile: { ...d.profile, ...p } })),
     };
   });

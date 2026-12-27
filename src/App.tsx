@@ -5,8 +5,8 @@ import { MainScreen } from './app/MainScreen';
 import { AppActions, AppData } from './app/types';
 import { auth, db, logOut, signInWithGoogle } from './firebase';
 import {
-  deletePlan, deleteWorkout, isGuest, loadProfile, saveExercise, savePlan, saveWorkout, updateProfile,
-  watchExercises, watchPlans, watchProfile, watchWorkouts,
+  deletePlan, deleteWeight, deleteWorkout, isGuest, loadProfile, saveExercise, savePlan, saveWeight, saveWorkout, updateProfile,
+  watchExercises, watchPlans, watchProfile, watchWeights, watchWorkouts,
 } from './training/storage';
 
 export default function App() {
@@ -52,6 +52,7 @@ function Account({ user }: { user: User }) {
       watchProfile(db, uid, profile => put({ profile }), fail),
       watchWorkouts(db, uid, workouts => put({ workouts }), fail),
       watchPlans(db, uid, plans => put({ plans }), fail),
+      watchWeights(db, uid, weights => put({ weights }), fail),
       watchExercises(db, uid, exercises => put({ exercises }), fail),
     ];
     return () => stops.forEach(stop => stop());
@@ -63,11 +64,13 @@ function Account({ user }: { user: User }) {
     savePlan: plan => savePlan(db, uid, plan),
     deletePlan: id => deletePlan(db, uid, id),
     saveExercise: exercise => saveExercise(db, uid, exercise),
+    saveWeight: (weight, from) => saveWeight(db, uid, weight, from),
+    deleteWeight: day => deleteWeight(db, uid, day),
     updateProfile: change => updateProfile(db, uid, change),
   }), [uid]);
 
-  const { workouts, plans, exercises, profile } = data;
-  const loaded = !!workouts && !!plans && !!exercises && !!profile;
+  const { workouts, plans, exercises, weights, profile } = data;
+  const loaded = !!workouts && !!plans && !!exercises && !!weights && !!profile;
   const ready = guest === false || loaded;
   useEffect(() => {
     if (ready || failed) return;
@@ -77,7 +80,7 @@ function Account({ user }: { user: User }) {
 
   if (guest === false) return <GuestScreen email={user.email ?? ''} onCheck={checkGuest} onLogOut={logOut} />;
   // Once everything is loaded, a lost connection must not take the workout being typed off the screen.
-  if (loaded) return <MainScreen uid={uid} data={{ workouts, plans, exercises, profile }} actions={actions} onLogOut={logOut} />;
+  if (loaded) return <MainScreen uid={uid} data={{ workouts, plans, exercises, weights, profile }} actions={actions} onLogOut={logOut} />;
   if (failed) return <LoadFailedScreen onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} onLogOut={logOut} />;
   return <LoadingScreen />;
 }
