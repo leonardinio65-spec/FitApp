@@ -27,7 +27,7 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 ## New version (built beside the old screens, not connected yet)
 - `src/training/workout.ts` is the saved format, `draft.ts` the logging logic, `storage.ts` the Firestore access. Screens should call these and keep no rules of their own.
 - `src/log/LogScreen.tsx` is the new logging screen (option A, the list you edit). It gets its data as props, so it isn't tied to a database. Try it with made-up data: `npm run preview:screens`.
-- Colours of the new screens are named values in `src/theme.css`. The owner wants black with yellow or orange, not green; the exact pair isn't chosen yet.
+- Colours of the new screens are named values in `src/theme.css`. The owner chose black with yellow (main) and blue (second), not green.
 - Quick entry replaces the work sets, keeps warm-ups and can be undone, as in the design.
 - `firestore.new.rules` is for the new Firebase project only. `firestore.rules` belongs to the old database.
 - Only people on the guest list can use the new database: documents `guests/{email in lower case}`, added by hand in the Firebase console. Never put real addresses in this repository.

@@ -7,7 +7,7 @@
   --color-line: #353535;
   --color-ink: #FFFFFF;
   --color-dim: #ABABAB;
-  /* The main and second colour are not chosen yet. This is pair 1 from the design. */
+  /* Main: the main button and changed values. Second: failure sets, the unfinished-workout dot and second chart series. */
   --color-main: #FFD400;
   --color-on-main: #1A1400;
   --color-second: #4DA3FF;
