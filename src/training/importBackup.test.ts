@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAnswers, ImportAnswers, readBackup } from './importBackup';
+import { applyAnswers, ImportAnswers, onlyNew, readBackup } from './importBackup';
 
 const set = (id: string, exerciseId: string, weight: number | null, reps: number) =>
   ({ id, exerciseId, type: 'strength', weight, reps, rpe: 8, setType: 'Work' });
@@ -57,6 +57,23 @@ describe('importing an old backup', () => {
 
     const kept = applyAnswers(readBackup(text)!, { ...answers, removeDoubles: false, dumbbellWeights: 'one' });
     expect(kept.workouts[0].sets.map(s => s.weight)).toEqual([60, 70, 60, 70, 25]);
+  });
+
+  it('asks only what new workouts raise when the file was imported before', () => {
+    const preview = readBackup(text)!;
+    const nothing = { workoutIds: new Set<string>(), planIds: new Set<string>(), exercises: [] };
+    expect(onlyNew(preview, nothing)).toBe(preview);
+
+    const { exercises } = applyAnswers(preview, answers);
+    const all = onlyNew(preview, { workoutIds: new Set(['a', 'b']), planIds: new Set(['t']), exercises });
+    expect([all.workouts, all.plans, all.customExercises, all.report.possibleDoubles, all.report.checkDumbbellWeights]).toEqual([[], [], [], [], []]);
+
+    // Workout b is left. Sled was saved before, but the answer for the other exercise wasn't.
+    const rest = onlyNew(preview, { workoutIds: new Set(['a']), planIds: new Set(['t']), exercises });
+    expect(rest.customExercises.map(e => e.name)).toEqual(['Klimmzug eng']);
+    expect(rest.report).toMatchObject({ workouts: 2, possibleDoubles: [], checkDumbbellWeights: [] });
+    const data = applyAnswers(rest, { ...answers, exercises: { x: { sameAs: 'chin-up' } } });
+    expect(data.workouts.map(w => w.sets.map(s => s.exerciseId))).toEqual([['chin-up', 'y']]);
   });
 
   it('does not guess when an answer is missing', () => {

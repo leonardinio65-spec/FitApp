@@ -8,6 +8,8 @@ import { CustomExercise, Plan, Workout } from './workout';
 export interface ImportPreview extends ConversionResult {
   /** Sets in a workout that was started but never saved in the old app. They are not imported. */
   unfinishedSets: number;
+  /** Own exercises saved by an earlier import. They need no answer. */
+  knownExercises: CustomExercise[];
 }
 
 export type ExerciseAnswer = { sameAs: string } | Pick<CustomExercise, 'group' | 'load' | 'main' | 'helpers'>;
@@ -46,6 +48,41 @@ export function readBackup(text: string): ImportPreview | null {
       sessions: backup.sessions as unknown as Parameters<typeof convertOldData>[0]['sessions'],
     }),
     unfinishedSets: Array.isArray(unfinished) ? unfinished.length : 0,
+    knownExercises: [],
+  };
+}
+
+/**
+ * For a file that was imported before, fully or partly: keeps only what isn't in the app yet,
+ * and only the questions that this rest raises. The counts in the report stay those of the whole file.
+ */
+export function onlyNew(
+  preview: ImportPreview, existing: { workoutIds: Set<string>; planIds: Set<string>; exercises: CustomExercise[] },
+): ImportPreview {
+  const { workoutIds, planIds, exercises } = existing;
+  if (workoutIds.size + planIds.size + exercises.length === 0) return preview;
+
+  const workouts = preview.workouts.filter(w => !workoutIds.has(w.id));
+  const plans = preview.plans.filter(p => !planIds.has(p.id));
+  const usedInSets = new Set(workouts.flatMap(w => w.sets.map(s => s.exerciseId)));
+  const used = new Set([...usedInSets, ...plans.flatMap(p => p.items.map(i => i.exerciseId))]);
+  const known = new Set(exercises.map(e => e.id));
+  const perHand = [...usedInSets].flatMap(id => {
+    const exercise = getLibraryExercise(id) ?? exercises.find(e => e.id === id);
+    return exercise?.load === 'per-hand' ? [exercise.name] : [];
+  });
+
+  return {
+    ...preview,
+    workouts,
+    plans,
+    customExercises: preview.customExercises.filter(e => used.has(e.id) && !known.has(e.id)),
+    knownExercises: exercises,
+    report: {
+      ...preview.report,
+      possibleDoubles: preview.report.possibleDoubles.filter(d => !workoutIds.has(d.workoutId)),
+      checkDumbbellWeights: perHand,
+    },
   };
 }
 
@@ -66,7 +103,7 @@ export function applyAnswers(preview: ImportPreview, answers: ImportAnswers): Im
     }
   }
   const mapId = (id: string) => newId.get(id) ?? id;
-  const isPerHand = (id: string) => (getLibraryExercise(id) ?? exercises.find(e => e.id === id))?.load === 'per-hand';
+  const isPerHand = (id: string) => (getLibraryExercise(id) ?? [...exercises, ...preview.knownExercises].find(e => e.id === id))?.load === 'per-hand';
 
   const workouts = preview.workouts.map(workout => {
     const copies = new Set<string>();
