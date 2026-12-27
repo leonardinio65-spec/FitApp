@@ -1,6 +1,7 @@
 import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromServer, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import type { WeightDay } from './bodyWeight';
 import { Draft } from './draft';
+import { SETUP_STEPS, SetupAnswers } from './setup';
 import type { ImportData } from './importBackup';
 import { byNewest, CustomExercise, Goal, Plan, Profile, Workout } from './workout';
 
@@ -78,7 +79,7 @@ const SAVE_TIMEOUT_MS = 15_000;
 
 /** Without a connection the database waits instead of failing, so the wait has a limit. */
 export async function confirmed(save: () => Promise<unknown>): Promise<void> {
-  if (!navigator.onLine) throw new Error('offline');
+  if (navigator.onLine === false) throw new Error('offline');
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([save(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), SAVE_TIMEOUT_MS); })]);
@@ -104,6 +105,19 @@ export async function loadProfile(db: Firestore, uid: string, name: string | nul
 }
 
 const BATCH_SIZE = 50;
+
+/** Deletes everything one person saved. The profile goes last, so a stopped deletion can be finished later. */
+export async function deleteAllData(db: Firestore, uid: string) {
+  for (const name of ['workouts', 'plans', 'exercises', 'goals', 'weights']) {
+    const { docs } = await getDocsFromServer(collection(db, 'users', uid, name));
+    for (let i = 0; i < docs.length; i += BATCH_SIZE) {
+      const batch = writeBatch(db);
+      docs.slice(i, i + BATCH_SIZE).forEach(d => batch.delete(d.ref));
+      await confirmed(() => batch.commit());
+    }
+  }
+  await confirmed(() => deleteDoc(doc(db, 'users', uid)));
+}
 
 /**
  * Saves imported data. What already exists is left alone, so running it again finishes a stopped import
@@ -143,32 +157,49 @@ export async function importData(
   };
 }
 
-// An unfinished workout stays on this device, through tab switches and reloads, until it is saved.
-const draftKey = (uid: string) => `fitapp_draft_v1_${uid}`;
-
 /** False when the browser refuses to store it, for example in a private window. */
-export function keepDraft(uid: string, draft: Draft): boolean {
+function keep(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(draftKey(uid), JSON.stringify(draft));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
 }
 
-export function loadDraft(uid: string): Draft | null {
+function load(key: string): unknown {
   try {
-    const draft = JSON.parse(localStorage.getItem(draftKey(uid)) ?? 'null');
-    return draft && typeof draft.id === 'string' && Array.isArray(draft.exercises) ? draft : null;
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch {
     return null;
   }
 }
 
-export function clearDraft(uid: string) {
+function clear(key: string) {
   try {
-    localStorage.removeItem(draftKey(uid));
+    localStorage.removeItem(key);
   } catch {
     // Nothing could be stored, so there is nothing to remove.
   }
+}
+
+// An unfinished workout stays on this device, through tab switches and reloads, until it is saved.
+const draftKey = (uid: string) => `fitapp_draft_v1_${uid}`;
+
+export const keepDraft = (uid: string, draft: Draft): boolean => keep(draftKey(uid), draft);
+export const clearDraft = (uid: string) => clear(draftKey(uid));
+
+export function loadDraft(uid: string): Draft | null {
+  const draft = load(draftKey(uid)) as Draft | null;
+  return draft && typeof draft.id === 'string' && Array.isArray(draft.exercises) ? draft : null;
+}
+
+// The answers of the first setup stay here too, so it continues at the same step.
+const setupKey = (uid: string) => `fitapp_setup_v1_${uid}`;
+export const keepSetup = (uid: string, answers: SetupAnswers) => keep(setupKey(uid), answers);
+export const clearSetup = (uid: string) => clear(setupKey(uid));
+
+export function loadSetup(uid: string): SetupAnswers | null {
+  const saved = load(setupKey(uid)) as SetupAnswers | null;
+  return saved && typeof saved.name === 'string' && typeof saved.weight === 'string' && !!saved.goal && saved.step in SETUP_STEPS ? saved : null;
 }

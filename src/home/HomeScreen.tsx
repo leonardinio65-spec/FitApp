@@ -12,7 +12,9 @@ import { activeGoals, weeklyKmTarget } from '../training/goals';
 import { newRecords } from '../training/records';
 import { mondayOf, summariseWeek } from '../training/summary';
 
-export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, onWeight, onOpenExercise, onGoal, onNewGoal }: {
+export function HomeScreen({ shown, data, catalog, today, unfinished, actions, onLog, onWeight, onOpenExercise, onGoal, onNewGoal, onSettings }: {
+  /** False while the settings are open. What was typed stays. */
+  shown: boolean;
   data: AppData;
   catalog: Catalog;
   today: string;
@@ -24,6 +26,7 @@ export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, o
   onOpenExercise: (id: string) => void;
   onGoal: (id: string) => void;
   onNewGoal: () => void;
+  onSettings: () => void;
 }) {
   const { workouts, weights, goals, profile } = data;
   const [goal] = activeGoals(goals);
@@ -40,8 +43,11 @@ export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, o
 
   return (
     <>
-      <main className={`${PAGE} ${WIDE} gap-[1.125rem] pt-7 pb-6`}>
-        <h1 className={TITLE}>Hi {profile.name.trim().split(/\s+/)[0]}</h1>
+      <main className={shown ? `${PAGE} ${WIDE} gap-[1.125rem] pt-7 pb-6` : 'hidden'}>
+        <div className="flex flex-none items-center justify-between gap-3">
+          <h1 className={`${TITLE} min-w-0`}>Hi {profile.name.trim().split(/\s+/)[0]}</h1>
+          <button type="button" aria-label="Settings" onClick={onSettings} className="grid size-12 flex-none place-items-center rounded-full border-[1.5px] border-line bg-card"><Icon name="person" className="size-6" /></button>
+        </div>
         {isNew ? (
           <>
             <p className="text-lg">Log your first training. After that, this page shows your week and your progress.</p>

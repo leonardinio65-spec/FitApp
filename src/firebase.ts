@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, deleteUser, GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 // Import the Firebase configuration
@@ -19,6 +19,20 @@ export const signInWithGoogle = async () => {
     throw error;
   }
 };
+
+/** Firebase deletes a sign-in only shortly after it was used. False when the Google window was closed. */
+export const confirmSignIn = async (): Promise<boolean> => {
+  try {
+    await reauthenticateWithPopup(auth.currentUser!, googleProvider);
+    return true;
+  } catch (error) {
+    const { code } = error as { code?: string };
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-mismatch') return false;
+    throw error;
+  }
+};
+
+export const deleteSignIn = () => deleteUser(auth.currentUser!);
 
 export const logOut = async () => {
   try {

@@ -11,7 +11,8 @@ import { ProgressScreen, ProgressScreenHandle } from '../progress/ProgressScreen
 import { buildCatalog } from '../training/catalog';
 import { editWorkout, repeatWorkout, startFromPlan } from '../training/draft';
 import { Route, Tab, useRoute } from './route';
-import { AppActions, AppData } from './types';
+import { SettingsScreens } from '../settings/SettingsScreens';
+import { AccountActions, AppActions, AppData } from './types';
 
 const HOME: Route = { tab: 'Home', view: 'home' };
 const PROGRESS: Route = { tab: 'Progress', view: 'muscles' };
@@ -25,7 +26,7 @@ const TABS: { tab: Tab; root: Route; icon: string }[] = [
 ];
 
 /** Everything after sign-in. It gets its data as props, so it isn't tied to a database. */
-export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data: AppData; actions: AppActions; onLogOut?: () => void }) {
+export function MainScreen({ uid, data, actions, account }: { uid: string; data: AppData; actions: AppActions; account: AccountActions }) {
   const { workouts, plans, exercises, profile } = data;
   const { route, go, back } = useRoute(HOME);
   const [status, setStatus] = useState({ unfinished: '', entering: false });
@@ -36,6 +37,7 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
   const catalog = useMemo(() => buildCatalog(exercises, profile.hiddenExercises), [exercises, profile.hiddenExercises]);
   const today = dayOf(new Date());
 
+  const inSettings = route.tab === 'Home' && route.view !== 'home';
   const inPlans = route.tab === 'Log' && route.view.startsWith('plan');
   const inLog = route.tab === 'Log' && !inPlans;
   const goLog = useCallback((view: LogView) => go({ tab: 'Log', view }), [go]);
@@ -69,9 +71,10 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={pane(route.tab === 'Home')}>
-          <HomeScreen data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
+          <HomeScreen shown={!inSettings} data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
             onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise}
-            onGoal={id => go({ tab: 'Progress', view: 'goal', id })} onNewGoal={() => progress.current?.newGoal()} />
+            onGoal={id => go({ tab: 'Progress', view: 'goal', id })} onNewGoal={() => progress.current?.newGoal()} onSettings={() => go({ tab: 'Home', view: 'settings' })} />
+          <SettingsScreens view={inSettings ? route.view : ''} go={go} back={back} data={data} today={today} actions={actions} account={account} unfinished={status.unfinished} />
         </div>
         <div className={pane(route.tab === 'Progress')}>
           <ProgressScreen ref={progress} route={route} go={go} back={back} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
@@ -79,7 +82,7 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
         <div className={pane(inLog)}>
           <LogScreen ref={log} uid={uid} workouts={workouts} plans={plans} catalog={catalog} showRpe={profile.showRpe}
             view={inLog ? route.view as LogView : 'start'} go={goLog} back={backLog} onSave={actions.saveWorkout} onStatus={setStatus}
-            onPlans={() => go({ tab: 'Log', view: 'plans' })} onNewExercise={newExercise} onLogOut={onLogOut} />
+            onPlans={() => go({ tab: 'Log', view: 'plans' })} onNewExercise={newExercise} />
         </div>
         <div className={pane(inPlans)}>
           <PlansScreen ref={planList} active={inPlans} view={route.view} go={go} back={back} plans={plans} workouts={workouts} catalog={catalog} today={today}

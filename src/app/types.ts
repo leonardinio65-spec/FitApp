@@ -28,4 +28,11 @@ export interface AppActions {
   updateProfile: (change: Partial<Profile>) => Promise<unknown>;
 }
 
+export interface AccountActions {
+  email: string;
+  logOut: () => void;
+  /** Asks for the sign-in again first. False when that was cancelled, and then nothing is deleted. */
+  deleteAccount: () => Promise<boolean>;
+}
+
 export const NOT_SAVED = 'Not saved. Check your connection and try again.';

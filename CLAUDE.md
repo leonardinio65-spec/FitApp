@@ -45,11 +45,15 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Body weight: one entry per day (`users/{uid}/weights/{day}`), rules in `src/training/bodyWeight.ts`. Home and Progress both save through `src/progress/useSaveWeight.tsx`.
 - Goals: the numbers come from `src/training/goals.ts`, the typed form from `goalForm.ts`, the screens are in `src/goals/`. Start values are filled in from the best result. A goal that measures something new starts again today. Finished goals stay in a list. The oldest open goal is on Home.
 - The weekly km target is the open weekly goal, otherwise `profile.weeklyKmTarget` (`weeklyKmTarget` in `goals.ts`). Only one weekly goal can be open.
-- Home shows only what exists: the profile button comes with settings. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
+- Home shows only what exists. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
 - Weekly numbers, muscle levels and runs come from `src/training/summary.ts`. One workout counts as one run, and pace uses only the timed sets of one run type.
 - Unfinished in logging: weights in lb.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
-- The owner approved the whole design and asked for it to be built. Unfinished: setup, settings and import. Until settings exist, "Log out" is at the bottom of the start screen.
+- Settings (`src/settings/`) open from the person button on Home and belong to the Home tab. "No target" for weekly km is saved as 0.
+- First setup (`src/account/SetupScreen.tsx`, rules in `src/training/setup.ts`): shown when `setupDone` is false and there are no workouts. Answers stay on the device until the end and are then saved together. Preview: `?setup`.
+- Deleting an account asks for the Google sign-in again before anything is deleted, then deletes the data, the profile and the sign-in. The guest list entry stays.
+- "Download my data" (`ownBackup.ts`) is the new format, version 2. `backup.ts` is the old format.
+- The owner approved the whole design and asked for it to be built. Unfinished: lb (then also the unit question in setup and settings) and import.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).
