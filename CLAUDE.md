@@ -23,9 +23,17 @@ The full feature plan, with formulas and sources: https://claude.ai/artifact/CiL
 - Compare running pace only within the same run type.
 - Weeks run Monday to Sunday. Dates are calendar days, not timestamps.
 
+## New version (built beside the old screens, not connected yet)
+- `src/training/workout.ts` is the saved format, `draft.ts` the logging logic, `storage.ts` the Firestore access. Screens should call these and keep no rules of their own.
+- `firestore.new.rules` is for the new Firebase project only. `firestore.rules` belongs to the old database.
+- Only people on the guest list can use the new database: documents `guests/{email in lower case}`, added by hand in the Firebase console. Never put real addresses in this repository.
+- RPE, failure and run time are never copied from an earlier training, because they are results of that day.
+- Weights are stored in kg. Convert to lb only for display and typing.
+- Unfinished: own exercises from old data need a load type and muscles before they can be imported.
+
 ## Known bugs in the current screens
 - `firestore.rules` rejects `bodyWeight`, so new profiles fail to save and starter exercises are rewritten at every load.
 - `WorkoutSession.tsx` refills the form with sets already logged (duplicates), skips rows without a weight, and loses unlogged rows on a tab switch.
 
 ## Checks
-`npm run lint`, `npm test`, `npm run build`
+`npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

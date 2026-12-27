@@ -1,34 +1,10 @@
 import { Exercise, WorkoutSession, WorkoutSet, WorkoutTemplate } from '../types';
 import { findLibraryExercise, getLibraryExercise } from './exerciseLibrary';
-
-export interface ConvertedSet {
-  id: string;
-  exerciseId: string;
-  setType?: WorkoutSet['setType'];
-  weight?: number;
-  reps?: number;
-  rpe?: number;
-  distanceKm?: number;
-  minutes?: number;
-  calories?: number;
-  elevationM?: number;
-  runType?: WorkoutSet['runType'];
-}
-
-export interface ConvertedWorkout {
-  id: string;
-  name: string;
-  /** Calendar day, YYYY-MM-DD. */
-  date: string;
-  planId?: string;
-  sets: ConvertedSet[];
-  /** Old answers kept so nothing is lost. Fatigue isn't the same question as workout hardness, so it isn't reused. */
-  old: { sleepHours?: number; readiness?: number; prePainLevel?: number; postPainLevel?: number; fatigue?: number };
-}
+import { LoggedSet, Plan, withoutUndefined, Workout } from './workout';
 
 export interface ConversionResult {
-  workouts: ConvertedWorkout[];
-  plans: WorkoutTemplate[];
+  workouts: Workout[];
+  plans: Plan[];
   /** Exercises without an exact match in the library. They keep their old id and name. */
   customExercises: Exercise[];
   report: {
@@ -49,14 +25,11 @@ export interface ConversionResult {
 
 type OldSession = Omit<WorkoutSession, 'sets'> & { sets: string | WorkoutSet[] };
 
-const withoutUndefined = <T extends object>(value: T): T =>
-  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
-
-const sameSet = (a: ConvertedSet, b: ConvertedSet) =>
+const sameSet = (a: LoggedSet, b: LoggedSet) =>
   a.weight === b.weight && a.reps === b.reps && a.rpe === b.rpe && a.setType === b.setType;
 
 /** True when a list is the same block twice, unless all sets are equal (3 × 8 at one weight is normal). */
-function looksDoubled(sets: ConvertedSet[]) {
+function looksDoubled(sets: LoggedSet[]) {
   if (sets.length < 4 || sets.length % 2 !== 0 || sets.every(s => sameSet(s, sets[0]))) return false;
   const half = sets.length / 2;
   return sets.slice(0, half).every((s, i) => sameSet(s, sets[half + i]));
@@ -90,7 +63,7 @@ export function convertOldData(old: {
     possibleDoubles: [], checkDumbbellWeights: [], deletedExerciseIds: [], unreadableWorkoutIds: [],
   };
   const dumbbell = new Set<string>();
-  const workouts: ConvertedWorkout[] = [];
+  const workouts: Workout[] = [];
 
   for (const session of old.sessions) {
     let oldSets: WorkoutSet[];
@@ -107,7 +80,7 @@ export function convertOldData(old: {
     const kept = oldSets.filter(s => !(s.type === 'strength' && s.reps === 0));
     report.zeroRepSetsRemoved += oldSets.length - kept.length;
 
-    const sets = kept.map((s): ConvertedSet => {
+    const sets = kept.map((s): LoggedSet => {
       const exerciseId = mapId(s.exerciseId);
       if (getLibraryExercise(exerciseId)?.load === 'per-hand') dumbbell.add(nameOf(exerciseId));
       return withoutUndefined({
@@ -130,6 +103,7 @@ export function convertOldData(old: {
       id: session.id,
       name: session.name,
       date,
+      createdAt: session.endTime ?? session.timestamp,
       planId: session.templateId || undefined,
       sets,
       old: withoutUndefined({
@@ -140,7 +114,11 @@ export function convertOldData(old: {
     }));
   }
 
-  const plans = old.templates.map(t => ({ ...t, exerciseIds: [...new Set(t.exerciseIds.map(mapId))] }));
+  const plans = old.templates.map((t): Plan => ({
+    id: t.id,
+    name: t.name,
+    items: [...new Set(t.exerciseIds.map(mapId))].map(exerciseId => ({ exerciseId, sets: [] })),
+  }));
 
   report.workouts = workouts.length;
   report.checkDumbbellWeights = [...dumbbell];

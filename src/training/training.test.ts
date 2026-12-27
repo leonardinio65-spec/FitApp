@@ -111,7 +111,7 @@ describe('converting old data', () => {
     expect(workouts[0].sets).toHaveLength(8);
     expect(workouts[0].sets[4]).toEqual({ id: 's6', exerciseId: 'pull-up', setType: 'Work', weight: 10, reps: 6, rpe: 8 });
     expect(workouts[1].sets[0]).toEqual({ id: 'r', exerciseId: 'running', distanceKm: 5, minutes: 25, elevationM: 30, runType: 'Zone 2' });
-    expect(plans[0].exerciseIds).toEqual(['bench-press', 'c1']);
+    expect(plans[0]).toEqual({ id: 't', name: 'Mix', items: [{ exerciseId: 'bench-press', sets: [] }, { exerciseId: 'c1', sets: [] }] });
     expect(customExercises.map(e => e.name)).toEqual(['Archer Pull-up']);
     expect(report).toEqual({
       workouts: 2, setsBefore: 10, setsAfter: 9, zeroRepSetsRemoved: 1,
