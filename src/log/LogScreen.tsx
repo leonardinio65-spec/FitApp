@@ -38,7 +38,8 @@ export interface LogScreenProps {
   back: (fallback: LogView) => void;
   /** Resolves when the server has confirmed. Saving the same id again replaces the workout. */
   onSave: (workout: Workout) => Promise<unknown>;
-  onStatus: (status: { unfinished: boolean; entering: boolean }) => void;
+  /** `unfinished` is the name of the unfinished workout, or empty. */
+  onStatus: (status: { unfinished: string; entering: boolean }) => void;
   onPlans: () => void;
   onNewExercise: () => void;
   /** Shown on the start screen until the settings screen exists. */
@@ -145,7 +146,7 @@ export function LogScreen({ ref, uid, workouts, plans, catalog, showRpe, view, g
   // The Back button can lead to a view whose workout is already saved or discarded.
   const shown: LogView = view === 'saved' ? (saved ? 'saved' : 'start') : draft ? view : 'start';
 
-  const unfinished = !!draft && draft.exercises.length > 0;
+  const unfinished = draft && draft.exercises.length > 0 ? draft.name.trim() || 'workout' : '';
   const entering = shown !== 'start';
   useEffect(() => onStatus({ unfinished, entering }), [onStatus, unfinished, entering]);
 

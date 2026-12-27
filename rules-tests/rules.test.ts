@@ -4,7 +4,8 @@ import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from '
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
 import {
-  deletePlan, importData, isGuest, loadProfile, saveExercise, savePlan, saveWorkout, updateProfile, watchExercises, watchPlans, watchProfile,
+  deletePlan, deleteWeight, importData, isGuest, loadProfile, saveExercise, savePlan, saveWeight, saveWorkout, updateProfile,
+  watchExercises, watchPlans, watchProfile, watchWeights,
 } from '../src/training/storage';
 import { CustomExercise, Goal, Plan, Profile, Workout } from '../src/training/workout';
 
@@ -16,6 +17,10 @@ const workout: Workout = {
   id: 'w', name: 'Push', date: '2026-12-27', createdAt: 1, durationMin: 60, hardness: 7, note: 'Good',
   sets: [{ id: 's', exerciseId: 'squat', setType: 'Work', weight: 80, reps: 5 }],
 };
+
+/** The first answer of a watch function. */
+const first = <T>(watch: (onChange: (value: T) => void, onError: (error: Error) => void) => () => void) =>
+  new Promise<T>((resolve, reject) => { const stop = watch(value => { resolve(value); setTimeout(() => stop()); }, reject); });
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -147,8 +152,6 @@ it('saves plans, own exercises and settings, each only for their owner', async (
   const bob = as('bob', 'bob@example.com');
   const plan: Plan = { id: 'p', name: 'Legs', items: [{ exerciseId: 'squat', sets: [] }, { exerciseId: 'running', sets: [{ setType: 'Work', distanceKm: 5 }] }] };
   const exercise: CustomExercise = { id: 'e', name: 'Sled push', group: 'Legs', load: 'total', main: ['Quads'], helpers: [], archived: true };
-  const first = <T>(watch: (onChange: (value: T) => void, onError: (error: Error) => void) => () => void) =>
-    new Promise<T>((resolve, reject) => { const stop = watch(value => { resolve(value); setTimeout(() => stop()); }, reject); });
 
   await loadProfile(ann, 'ann', 'Ann');
   await assertSucceeds(savePlan(ann, 'ann', plan));
@@ -163,4 +166,18 @@ it('saves plans, own exercises and settings, each only for their owner', async (
   await assertFails(saveExercise(bob, 'ann', exercise));
   await assertFails(updateProfile(bob, 'ann', { hiddenExercises: [] }));
   await assertSucceeds(deletePlan(ann, 'ann', 'p'));
+});
+
+it('keeps one weight per day and can move it to another day', async () => {
+  const ann = as('ann', 'ann@example.com');
+  await assertSucceeds(saveWeight(ann, 'ann', { day: '2026-12-26', kg: 68 }));
+  await assertSucceeds(saveWeight(ann, 'ann', { day: '2026-12-26', kg: 68.5 }));
+  await assertSucceeds(saveWeight(ann, 'ann', { day: '2026-12-20', kg: 69 }));
+  await assertSucceeds(saveWeight(ann, 'ann', { day: '2026-12-21', kg: 69 }, '2026-12-20'));
+  const days = () => first<{ day: string; kg: number }[]>((ok, no) => watchWeights(ann, 'ann', ok, no));
+  expect(await days()).toEqual([{ day: '2026-12-21', kg: 69 }, { day: '2026-12-26', kg: 68.5 }]);
+  await assertSucceeds(deleteWeight(ann, 'ann', '2026-12-21'));
+  expect(await days()).toEqual([{ day: '2026-12-26', kg: 68.5 }]);
+  await assertFails(saveWeight(ann, 'ann', { day: '2026-12-26', kg: 500 }));
+  await assertFails(saveWeight(as('bob', 'bob@example.com'), 'ann', { day: '2026-12-26', kg: 70 }));
 });

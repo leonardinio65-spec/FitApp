@@ -26,7 +26,7 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 
 ## New version
 - `src/training/workout.ts` is the saved format, `draft.ts` the logging logic, `storage.ts` the Firestore access. Screens should call these and keep no rules of their own.
-- `src/App.tsx` does sign-in, guest check, profile and data, then shows `src/app/MainScreen.tsx`: the tabs (Log, History, Exercises so far) and the screens inside them. `src/account/` has the sign-in screens. The profile is created automatically at the first sign-in.
+- `src/App.tsx` does sign-in, guest check, profile and data, then shows `src/app/MainScreen.tsx`: the five tabs and the screens inside them. `src/account/` has the sign-in screens. The profile is created automatically at the first sign-in.
 - The old screens (`src/components/`, `useWorkoutStore.tsx`, `BackupCard.tsx`) are no longer shown and don't fit the new database. Replace them with the new design, don't reconnect them.
 - The new website is https://fit-app-two-mu.vercel.app, built from `main`. Vercel's Node.js version is set to 24.
 - The owner decided to start empty. The old data can still be imported later.
@@ -42,9 +42,11 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Plans are edited as a `Draft` (`src/training/plan.ts`), so they share the logging logic. An empty weight in a plan is filled in from the last training.
 - An exercise's type is locked once it has saved sets. Library exercises are hidden through the profile, own ones through `archived`. Nothing is deleted.
 - `src/charts/` has the shared chart card and body map. Best results per exercise come from `src/training/results.ts`.
+- Body weight: one entry per day (`users/{uid}/weights/{day}`), rules in `src/training/bodyWeight.ts`. Home and Progress both save through `src/progress/useSaveWeight.tsx`.
+- Home shows only what exists: the goal card and the profile button come with goals and settings. Targets show once the profile has them (preview: `?targets`).
 - Unfinished in logging: weights in lb.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
-- The owner approved the whole design and asked for it to be built. Unfinished: Home, Progress, goals, setup, settings and import. Until settings exist, "Log out" is at the bottom of the start screen.
+- The owner approved the whole design and asked for it to be built. Unfinished: Progress for muscles, strength and running, goals, setup, settings and import. Until settings exist, "Log out" is at the bottom of the start screen.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

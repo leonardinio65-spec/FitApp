@@ -1,0 +1,137 @@
+import { FormEvent, ReactNode, useMemo, useState } from 'react';
+import { AppActions, AppData } from '../app/types';
+import { describeRecord, formatDay, formatNumber } from '../log/format';
+import { useMessage } from '../log/hooks';
+import { Button, CARD, FIELD, Icon, PAGE, TITLE, Toast, WIDE } from '../log/ui';
+import { useSaveWeight } from '../progress/useSaveWeight';
+import { averageOn } from '../training/bodyWeight';
+import { Catalog } from '../training/catalog';
+import { Muscle } from '../training/exerciseLibrary';
+import { newRecords } from '../training/records';
+import { mondayOf, summariseWeek } from '../training/summary';
+
+export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, onWeight, onOpenExercise }: {
+  data: AppData;
+  catalog: Catalog;
+  today: string;
+  /** Name of the unfinished workout, or empty. */
+  unfinished: string;
+  actions: AppActions;
+  onLog: () => void;
+  onWeight: () => void;
+  onOpenExercise: (id: string) => void;
+}) {
+  const { workouts, weights, profile } = data;
+  const [message, setMessage] = useMessage();
+  const isNew = workouts.length === 0 && !unfinished;
+  const record = useMemo(() => {
+    for (const workout of workouts) {
+      const [first] = newRecords(workout, workouts, catalog.loadOf);
+      if (first) return { ...first, date: workout.date };
+    }
+    return null;
+  }, [workouts, catalog]);
+
+  return (
+    <>
+      <main className={`${PAGE} ${WIDE} gap-[1.125rem] pt-7 pb-6`}>
+        <h1 className={TITLE}>Hi {profile.name.trim().split(/\s+/)[0]}</h1>
+        {isNew ? (
+          <>
+            <p className="text-lg">Log your first training. After that, this page shows your week and your progress.</p>
+            <Button look="main" className="flex-none" onClick={onLog}>Log your first training</Button>
+          </>
+        ) : (
+          <button type="button" onClick={onLog} className="flex min-h-18 flex-none items-center justify-between gap-3 rounded-2xl bg-main px-4 py-3 text-left text-on-main">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[1.375rem] leading-tight font-extrabold wrap-anywhere">{unfinished ? `Continue ${unfinished}` : 'Log training'}</span>
+              {unfinished && <span className="text-sm">Not saved yet. Your sets are still here.</span>}
+            </span>
+            <Icon name="next" />
+          </button>
+        )}
+        <div className="grid items-start gap-3.5 lg:grid-cols-2">
+          <WeightToday weights={weights} today={today} actions={actions} onMessage={setMessage} onOpen={onWeight} />
+          {!isNew && <ThisWeek data={data} catalog={catalog} today={today} />}
+          {record && (
+            <LinkCard title="Latest record" onOpen={() => onOpenExercise(record.exerciseId)}>
+              <p className="text-xl font-bold">{catalog.nameOf(record.exerciseId)}, {describeRecord(record).now}</p>
+              <p className="text-sm text-dim">{formatDay(record.date, today)}. {describeRecord(record).before}</p>
+            </LinkCard>
+          )}
+        </div>
+      </main>
+      {message && <Toast text={message.text} />}
+    </>
+  );
+}
+
+const LinkCard = ({ title, onOpen, children }: { title: string; onOpen: () => void; children: ReactNode }) => (
+  <section className={`${CARD} gap-1.5! pt-2!`}>
+    <h2><button type="button" onClick={onOpen} className="-mr-1 flex min-h-11 w-full items-center justify-between gap-3 text-left text-lg font-bold">{title}<Icon name="next" /></button></h2>
+    {children}
+  </section>
+);
+
+function WeightToday({ weights, today, actions, onMessage, onOpen }: Pick<AppData, 'weights'> & {
+  today: string; actions: AppActions; onMessage: Parameters<typeof useSaveWeight>[0]['onMessage']; onOpen: () => void;
+}) {
+  const [typed, setTyped] = useState('');
+  const [editing, setEditing] = useState(false);
+  const { save, saving, error, clearError, dialog } = useSaveWeight({ weights, today, actions, onMessage });
+  const last = weights.at(-1);
+  const now = weights.find(w => w.day === today);
+  const average = last && averageOn(weights, last.day);
+
+  const submit = (e: FormEvent) => { e.preventDefault(); save(typed, today, () => { setTyped(''); setEditing(false); }); };
+
+  return (
+    <LinkCard title="Weight today" onOpen={onOpen}>
+      {now && !editing ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-bold"><span className="text-[1.75rem] font-extrabold">{formatNumber(now.kg)}</span> kg</p>
+          <Button look="small" aria-label="Edit today’s weight" onClick={() => { setTyped(formatNumber(now.kg)); setEditing(true); }}>Edit</Button>
+        </div>
+      ) : (
+        <form noValidate onSubmit={submit} className="flex gap-2">
+          <input inputMode="decimal" autoComplete="off" autoFocus={editing} aria-label="Weight today in kg" aria-invalid={!!error} value={typed}
+            placeholder={last ? `Last: ${formatNumber(last.kg)} kg` : 'kg, for example 68.5'} onChange={e => { setTyped(e.target.value); clearError(); }}
+            className={`${FIELD} h-13! min-w-0 text-lg ${error ? 'border-danger!' : ''}`} />
+          <Button look="outline" type="submit" disabled={saving} className="min-h-13! flex-none border-ink! px-5">{saving ? 'Saving…' : 'Save'}</Button>
+        </form>
+      )}
+      {error && <p role="alert" className="text-[0.9375rem] font-semibold text-danger">{error}</p>}
+      {average && <p className="text-sm text-dim">7-day average {formatNumber(average)} kg</p>}
+      {dialog}
+    </LinkCard>
+  );
+}
+
+function ThisWeek({ data: { workouts, profile }, catalog, today }: { data: AppData; catalog: Catalog; today: string }) {
+  const { days, workSets, km, muscles } = useMemo(() => summariseWeek(workouts, catalog, mondayOf(today)), [workouts, catalog, today]);
+  const targets = Object.entries(profile.muscleTargets ?? {}).filter(([, n]) => n > 0) as [Muscle, number][];
+  const reached = targets.filter(([m, n]) => (muscles[m] ?? 0) >= n).length;
+  const row = (label: string, value: string, of = '', share?: number) => (
+    <div className="flex min-h-8 items-center gap-4">
+      <dt className="flex-none font-semibold">{label}</dt>
+      <dd className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+        {share !== undefined && <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-field"><span className="block h-full rounded-full bg-main" style={{ width: `${Math.min(1, share) * 100}%` }} /></span>}
+        <span className="flex-none"><b>{value}</b><span className="text-dim">{of}</span></span>
+      </dd>
+    </div>
+  );
+
+  return (
+    <section className={CARD}>
+      <h2 className="text-lg font-bold">This week</h2>
+      <dl className="flex flex-col gap-1.5">
+        {row('Training days', String(days))}
+        {row('Work sets', String(workSets))}
+        {targets.length > 0 && row('Muscle targets', String(reached), ` of ${targets.length}`, reached / targets.length)}
+        {profile.weeklyKmTarget ? row('Running', formatNumber(km), ` of ${formatNumber(profile.weeklyKmTarget)} km`, km / profile.weeklyKmTarget)
+          : km > 0 && row('Running', formatNumber(km), ' km')}
+      </dl>
+      {days === 0 && <p className="text-[0.9375rem] text-dim">No training yet this week. Rest is part of training too.</p>}
+    </section>
+  );
+}
