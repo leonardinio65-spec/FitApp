@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required) - The user's unique ID.
+    //   - email: string (required) - The user's email address.
+    //   - displayName: string (optional) - The user's display name.
+    //   - createdAt: string (required) - When the user profile was created.
+    //
+    // Collection: users/{userId}/exercises
+    // Document ID: {exerciseId}
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - muscleGroup: string (required)
+    //   - notes: string (optional)
+    //   - isPinned: boolean (optional)
+    //   - userId: string (required)
+    //
+    // Collection: users/{userId}/templates
+    // Document ID: {templateId}
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - exerciseIds: list (required)
+    //   - userId: string (required)
+    //
+    // Collection: users/{userId}/sessions
+    // Document ID: {sessionId}
+    // Fields:
+    //   - id: string (required)
+    //   - templateId: string (optional)
+    //   - name: string (required)
+    //   - timestamp: number (required)
+    //   - endTime: number (optional)
+    //   - sleepHours: number (required)
+    //   - readiness: number (required)
+    //   - prePainLevel: number (required)
+    //   - postPainLevel: number (optional)
+    //   - subjectiveFatigue: number (optional)
+    //   - sets: string (required) - JSON stringified array
+    //   - userId: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+    
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+    
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+    
+    function userIdNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 128 &&
+             data.email is string && isValidEmail(data.email) && data.email.size() < 256 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             data.createdAt is string && isValidDateString(data.createdAt);
+    }
+
+    function isValidExercise(data) {
+      return hasOnlyAllowedFields(['id', 'name', 'muscleGroup', 'notes', 'isPinned', 'userId']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.muscleGroup in ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() < 1000)) &&
+             (!('isPinned' in data) || data.isPinned is bool) &&
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    function isValidTemplate(data) {
+      return hasOnlyAllowedFields(['id', 'name', 'exerciseIds', 'userId']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.exerciseIds is list && data.exerciseIds.size() <= 100 &&
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    function isValidSession(data) {
+      return hasOnlyAllowedFields(['id', 'templateId', 'name', 'timestamp', 'endTime', 'sleepHours', 'readiness', 'prePainLevel', 'postPainLevel', 'subjectiveFatigue', 'sets', 'userId']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             (!('templateId' in data) || (data.templateId is string && data.templateId.size() < 128)) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.timestamp is number &&
+             (!('endTime' in data) || data.endTime is number) &&
+             data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24 &&
+             data.readiness is number && data.readiness >= 1 && data.readiness <= 10 &&
+             data.prePainLevel is number && data.prePainLevel >= 0 && data.prePainLevel <= 10 &&
+             (!('postPainLevel' in data) || (data.postPainLevel is number && data.postPainLevel >= 0 && data.postPainLevel <= 10)) &&
+             (!('subjectiveFatigue' in data) || (data.subjectiveFatigue is number && data.subjectiveFatigue >= 1 && data.subjectiveFatigue <= 10)) &&
+             data.sets is string && data.sets.size() < 500000 && // limit JSON string size
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && uidNotModified();
+      allow delete: if isOwner(userId);
+
+      match /exercises/{exerciseId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidExercise(request.resource.data) && userIdUnchanged();
+        allow update: if isOwner(userId) && isValidExercise(request.resource.data) && userIdNotModified();
+        allow delete: if isOwner(userId);
+      }
+
+      match /templates/{templateId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTemplate(request.resource.data) && userIdUnchanged();
+        allow update: if isOwner(userId) && isValidTemplate(request.resource.data) && userIdNotModified();
+        allow delete: if isOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSession(request.resource.data) && userIdUnchanged();
+        allow update: if isOwner(userId) && isValidSession(request.resource.data) && userIdNotModified();
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

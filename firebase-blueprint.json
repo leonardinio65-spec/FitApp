@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "A user's profile information.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the user profile was created."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "createdAt"
+      ]
+    },
+    "Exercise": {
+      "title": "Exercise",
+      "description": "A workout exercise.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "muscleGroup": {
+          "type": "string",
+          "enum": ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "userId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "muscleGroup",
+        "userId"
+      ]
+    },
+    "WorkoutTemplate": {
+      "title": "WorkoutTemplate",
+      "description": "A template for a workout session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "exerciseIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "userId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "exerciseIds",
+        "userId"
+      ]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "A recorded workout session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "templateId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "endTime": {
+          "type": "number"
+        },
+        "sleepHours": {
+          "type": "number"
+        },
+        "readiness": {
+          "type": "number"
+        },
+        "prePainLevel": {
+          "type": "number"
+        },
+        "postPainLevel": {
+          "type": "number"
+        },
+        "subjectiveFatigue": {
+          "type": "number"
+        },
+        "sets": {
+          "type": "string",
+          "description": "JSON stringified array of WorkoutSet objects due to nested arrays/objects limitation in Firestore."
+        },
+        "userId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "timestamp",
+        "sleepHours",
+        "readiness",
+        "prePainLevel",
+        "sets",
+        "userId"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "User profiles."
+    },
+    "/users/{userId}/exercises/{exerciseId}": {
+      "schema": {
+        "$ref": "#/entities/Exercise"
+      },
+      "description": "Exercises belonging to a user."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/WorkoutTemplate"
+      },
+      "description": "Workout templates belonging to a user."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/WorkoutSession"
+      },
+      "description": "Workout sessions belonging to a user."
+    }
+  }
+}
