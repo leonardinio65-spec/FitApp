@@ -2,7 +2,7 @@ import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromSer
 import type { WeightDay } from './bodyWeight';
 import { Draft } from './draft';
 import type { ImportData } from './importBackup';
-import { byNewest, CustomExercise, Plan, Profile, Workout } from './workout';
+import { byNewest, CustomExercise, Goal, Plan, Profile, Workout } from './workout';
 
 /*
  * New-format storage.
@@ -43,6 +43,13 @@ export const watchExercises = (db: Firestore, uid: string, onChange: (exercises:
 
 export const saveExercise = (db: Firestore, uid: string, exercise: CustomExercise) =>
   setDoc(doc(db, 'users', uid, 'exercises', exercise.id), exercise);
+
+/** The oldest goal comes first. It is the one on the start page. */
+export const watchGoals = (db: Firestore, uid: string, onChange: (goals: Goal[]) => void, onError: OnError) =>
+  watchAll<Goal>(db, uid, 'goals', list => onChange(list.sort((a, b) => a.createdAt - b.createdAt)), onError);
+
+export const saveGoal = (db: Firestore, uid: string, goal: Goal) => setDoc(doc(db, 'users', uid, 'goals', goal.id), goal);
+export const deleteGoal = (db: Firestore, uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'goals', id));
 
 /** The day is the document's name, so there is only one weight per day. */
 export const watchWeights = (db: Firestore, uid: string, onChange: (weights: WeightDay[]) => void, onError: OnError) =>

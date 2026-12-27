@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type Tab = 'Home' | 'Progress' | 'Log' | 'History' | 'Exercises';
-/** Which screen is open. `id` is the workout or exercise it shows. */
+/** Which screen is open. `id` is the workout, exercise or goal it shows. */
 export interface Route { tab: Tab; view: string; id?: string }
 
 interface Entry { route: Route; from?: Route }

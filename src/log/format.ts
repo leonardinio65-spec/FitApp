@@ -90,6 +90,9 @@ export function formatDay(day: string, today: string) {
 /** "23 Dec" */
 export const formatShortDay = (day: string) => formatDay(day, day).slice(4);
 
+/** "21 Feb 2027" */
+export const formatLongDay = (day: string) => `${formatShortDay(day)} ${day.slice(0, 4)}`;
+
 export const countWorkSets = (workout: Workout) => workout.sets.filter(s => s.setType !== 'Warm-up').length;
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

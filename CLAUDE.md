@@ -43,11 +43,13 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - An exercise's type is locked once it has saved sets. Library exercises are hidden through the profile, own ones through `archived`. Nothing is deleted.
 - `src/charts/` has the shared chart card and body map. Best results per exercise come from `src/training/results.ts`.
 - Body weight: one entry per day (`users/{uid}/weights/{day}`), rules in `src/training/bodyWeight.ts`. Home and Progress both save through `src/progress/useSaveWeight.tsx`.
-- Home shows only what exists: the goal card and the profile button come with goals and settings. Targets show once the profile has them (preview: `?targets`).
+- Goals: the numbers come from `src/training/goals.ts`, the typed form from `goalForm.ts`, the screens are in `src/goals/`. Start values are filled in from the best result. A goal that measures something new starts again today. Finished goals stay in a list. The oldest open goal is on Home.
+- The weekly km target is the open weekly goal, otherwise `profile.weeklyKmTarget` (`weeklyKmTarget` in `goals.ts`). Only one weekly goal can be open.
+- Home shows only what exists: the profile button comes with settings. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
 - Weekly numbers, muscle levels and runs come from `src/training/summary.ts`. One workout counts as one run, and pace uses only the timed sets of one run type.
 - Unfinished in logging: weights in lb.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
-- The owner approved the whole design and asked for it to be built. Unfinished: goals, setup, settings and import. Until settings exist, "Log out" is at the bottom of the start screen.
+- The owner approved the whole design and asked for it to be built. Unfinished: setup, settings and import. Until settings exist, "Log out" is at the bottom of the start screen.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

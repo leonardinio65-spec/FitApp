@@ -1,5 +1,5 @@
 import { WeightDay } from '../training/bodyWeight';
-import { CustomExercise, Plan, Profile, Workout } from '../training/workout';
+import { CustomExercise, Goal, Plan, Profile, Workout } from '../training/workout';
 
 export interface AppData {
   /** Newest first. */
@@ -8,6 +8,8 @@ export interface AppData {
   exercises: CustomExercise[];
   /** Oldest first. */
   weights: WeightDay[];
+  /** Oldest first. */
+  goals: Goal[];
   profile: Profile;
 }
 
@@ -21,6 +23,8 @@ export interface AppActions {
   /** `from` is the day it was saved under before, when an entry moves to another day. */
   saveWeight: (weight: WeightDay, from?: string) => Promise<unknown>;
   deleteWeight: (day: string) => Promise<unknown>;
+  saveGoal: (goal: Goal) => Promise<unknown>;
+  deleteGoal: (id: string) => Promise<unknown>;
   updateProfile: (change: Partial<Profile>) => Promise<unknown>;
 }
 

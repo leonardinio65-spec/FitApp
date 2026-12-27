@@ -7,7 +7,7 @@ import { dayOf } from '../log/format';
 import { useKeyboardOpen } from '../log/hooks';
 import { LogScreen, LogScreenHandle, LogView } from '../log/LogScreen';
 import { PlansScreen, PlansScreenHandle } from '../plans/PlansScreen';
-import { ProgressScreen } from '../progress/ProgressScreen';
+import { ProgressScreen, ProgressScreenHandle } from '../progress/ProgressScreen';
 import { buildCatalog } from '../training/catalog';
 import { editWorkout, repeatWorkout, startFromPlan } from '../training/draft';
 import { Route, Tab, useRoute } from './route';
@@ -31,6 +31,7 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
   const [status, setStatus] = useState({ unfinished: '', entering: false });
   const keyboardOpen = useKeyboardOpen();
   const log = useRef<LogScreenHandle>(null);
+  const progress = useRef<ProgressScreenHandle>(null);
   const planList = useRef<PlansScreenHandle>(null);
   const catalog = useMemo(() => buildCatalog(exercises, profile.hiddenExercises), [exercises, profile.hiddenExercises]);
   const today = dayOf(new Date());
@@ -69,10 +70,11 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={pane(route.tab === 'Home')}>
           <HomeScreen data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
-            onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise} />
+            onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise}
+            onGoal={id => go({ tab: 'Progress', view: 'goal', id })} onNewGoal={() => progress.current?.newGoal()} />
         </div>
         <div className={pane(route.tab === 'Progress')}>
-          <ProgressScreen route={route} go={go} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
+          <ProgressScreen ref={progress} route={route} go={go} back={back} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
         </div>
         <div className={pane(inLog)}>
           <LogScreen ref={log} uid={uid} workouts={workouts} plans={plans} catalog={catalog} showRpe={profile.showRpe}
@@ -90,7 +92,7 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
         </div>
         <div className={pane(route.tab === 'Exercises')}>
           <ExercisesScreen active={route.tab === 'Exercises'} route={route} go={go} back={back} workouts={workouts} exercises={exercises}
-            hidden={profile.hiddenExercises ?? []} catalog={catalog} today={today} actions={actions} />
+            hidden={profile.hiddenExercises ?? []} catalog={catalog} today={today} actions={actions} onSetGoal={id => progress.current?.newGoal(id)} />
         </div>
         {!keyboardOpen && !(inLog && status.entering) && (
           <nav aria-label="Main" className="grid flex-none grid-cols-5 border-t border-line bg-card px-1 pt-1.5 pb-3.5 lg:hidden">{tabs(false)}</nav>

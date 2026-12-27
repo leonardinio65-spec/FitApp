@@ -4,7 +4,7 @@ import { parseNumber } from './draft';
 export interface WeightDay { day: string; kg: number }
 
 const DAY_MS = 86_400_000;
-const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
+export const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 export const addDays = (day: string, count: number) => new Date((dayNumber(day) + count) * DAY_MS).toISOString().slice(0, 10);
 
 export const WEIGHT_ERROR = 'Enter a weight from 20 to 400 kg, such as 68.5';

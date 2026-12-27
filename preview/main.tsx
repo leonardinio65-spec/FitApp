@@ -1,6 +1,6 @@
 /*
  * The new screens with made-up workouts, kept in memory only. Nothing here connects to a database.
- * Run `npm run preview:screens` and open http://localhost:3000. Add ?new for a first-time user, ?fail for a failing save.
+ * Run `npm run preview:screens` and open http://localhost:3000. Add ?nogoals to start without goals, ?new for a first-time user, ?fail for a failing save.
  */
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,7 +8,7 @@ import './preview.css';
 import { dayBefore, dayOf } from '../src/log/format';
 import { MainScreen } from '../src/app/MainScreen';
 import { AppActions, AppData } from '../src/app/types';
-import { byNewest, LoggedSet, Plan, RunType, Workout } from '../src/training/workout';
+import { byNewest, Goal, LoggedSet, Plan, RunType, Workout } from '../src/training/workout';
 
 const options = new URLSearchParams(location.search);
 
@@ -71,6 +71,16 @@ const WEIGHTS = Array.from({ length: 88 }, (_, i) => 88 - i)
   .filter(ago => ago % 9 !== 4 && ago % 13 !== 6 && (ago <= 38 || ago >= 43))
   .map(ago => ({ day: day(ago), kg: Math.round((68.1 + ago * 0.027 + 0.45 * Math.sin(ago * 2.4)) * 10) / 10 }));
 
+const inDays = (count: number) => dayOf(new Date(Date.now() + count * 86_400_000));
+const GOALS: Goal[] = [
+  { id: 'pull', createdAt: 1, type: 'reps', exerciseId: 'pull-up', startDate: day(60), start: 4, target: 14, endDate: inDays(60) },
+  { id: 'body', createdAt: 2, type: 'body-weight', startDate: day(50), start: 69.6, target: 66, endDate: inDays(63) },
+  { id: 'squat', createdAt: 3, type: 'weight', exerciseId: 'squat', reps: 5, startDate: day(60), start: 50, target: 80, endDate: inDays(30) },
+  { id: 'week', createdAt: 4, type: 'weekly-km', startDate: day(60), start: 0, target: 12 },
+  { id: 'five', createdAt: 5, type: 'run-time', distanceKm: 5, startDate: day(60), start: 33, target: 31.25, endDate: inDays(20) },
+  { id: 'bench', createdAt: 6, type: 'weight', exerciseId: 'bench-press', reps: 5, startDate: day(20), start: 40, target: 55, endDate: inDays(80) },
+];
+
 function Preview() {
   const isNew = options.has('new');
   const [data, setData] = useState<AppData>({
@@ -78,6 +88,7 @@ function Preview() {
     plans: isNew ? [] : PLANS,
     exercises: [],
     weights: isNew ? [] : WEIGHTS,
+    goals: isNew || options.has('nogoals') ? [] : GOALS,
     profile: { name: 'Sam', unit: 'kg', createdAt: 0, setupDone: true, showRpe: !options.has('norpe'), ...(options.has('targets') && { muscleTargets: { Chest: 6, Lats: 6, Quads: 3 }, weeklyKmTarget: 20 }) },
   });
   const [actions] = useState((): AppActions => {
@@ -97,6 +108,8 @@ function Preview() {
         weights: [...d.weights.filter(x => x.day !== w.day && x.day !== from), w].sort((a, b) => a.day.localeCompare(b.day)),
       })),
       deleteWeight: gone => change(d => ({ weights: d.weights.filter(w => w.day !== gone) })),
+      saveGoal: g => change(d => ({ goals: put(d.goals, g).sort((a, b) => a.createdAt - b.createdAt) })),
+      deleteGoal: id => change(d => ({ goals: d.goals.filter(g => g.id !== id) })),
       updateProfile: p => change(d => ({ profile: { ...d.profile, ...p } })),
     };
   });
