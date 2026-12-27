@@ -1,6 +1,6 @@
 import { Exercise, WorkoutSession, WorkoutSet, WorkoutTemplate } from '../types';
 import { findLibraryExercise, getLibraryExercise } from './exerciseLibrary';
-import { LoggedSet, Plan, withoutUndefined, Workout } from './workout';
+import { LoggedSet, Plan, RunType, withoutUndefined, Workout } from './workout';
 
 export interface ConversionResult {
   workouts: Workout[];
@@ -24,6 +24,10 @@ export interface ConversionResult {
 }
 
 type OldSession = Omit<WorkoutSession, 'sets'> & { sets: string | WorkoutSet[] };
+
+const NEW_RUN_TYPES: Record<NonNullable<WorkoutSet['runType']>, RunType> = {
+  'Zone 2': 'Easy', Recovery: 'Easy', 'Fast Run': 'Tempo', Interval: 'Interval',
+};
 
 const sameSet = (a: LoggedSet, b: LoggedSet) =>
   a.weight === b.weight && a.reps === b.reps && a.rpe === b.rpe && a.setType === b.setType;
@@ -85,7 +89,8 @@ export function convertOldData(old: {
       if (getLibraryExercise(exerciseId)?.load === 'per-hand') dumbbell.add(nameOf(exerciseId));
       return withoutUndefined({
         id: s.id, exerciseId, setType: s.setType, weight: s.weight, reps: s.reps, rpe: s.rpe,
-        distanceKm: s.distance, minutes: s.time, calories: s.calories, elevationM: s.elevation, runType: s.runType,
+        distanceKm: s.distance, minutes: s.time, calories: s.calories, elevationM: s.elevation, 
+        runType: s.runType ? NEW_RUN_TYPES[s.runType] : undefined,
       });
     });
 

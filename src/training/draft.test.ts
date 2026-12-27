@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addExercise, addSet, editWorkout, finishDraft, lastSetsOf, parseSetsShortcut, removeExercise, removeSet,
+  addExercise, addSet, addShortcut, editWorkout, finishDraft, lastSetsOf, moveExercise, parseSetsShortcut, removeExercise, removeSet,
   repeatWorkout, startEmpty, startFromPlan, undoRemove, updateSet,
 } from './draft';
 import { getLibraryExercise } from './exerciseLibrary';
@@ -11,13 +11,13 @@ const today = '2026-12-27';
 const finish = (draft: Parameters<typeof finishDraft>[0]) => finishDraft(draft, loadOf, today);
 
 const push: Workout = {
-  id: 'w1', name: 'Push', date: '2026-12-20', createdAt: 5, durationMin: 60, hardness: 7, old: { sleepHours: 7 },
+  id: 'w1', name: 'Push', date: '2026-12-20', createdAt: 5, durationMin: 60, hardness: 7, note: 'Felt strong', old: { sleepHours: 7 },
   sets: [
     { id: 'a', exerciseId: 'bench-press', setType: 'Warm-up', weight: 40, reps: 10 },
     { id: 'b', exerciseId: 'bench-press', setType: 'Work', weight: 60, reps: 8, rpe: 8 },
     { id: 'c', exerciseId: 'bench-press', setType: 'Failure', weight: 62.5, reps: 6 },
     { id: 'd', exerciseId: 'pull-up', setType: 'Work', weight: 0, reps: 9 },
-    { id: 'e', exerciseId: 'running', setType: 'Work', distanceKm: 5, minutes: 27.5, runType: 'Zone 2' },
+    { id: 'e', exerciseId: 'running', setType: 'Work', distanceKm: 5, minutes: 27.5, runType: 'Easy' },
   ],
 };
 
@@ -25,14 +25,14 @@ describe('starting a workout', () => {
   it('repeats a training without copying results of that day', () => {
     const draft = repeatWorkout(push, today);
     expect(draft.id).not.toBe('w1');
-    expect(draft).toMatchObject({ name: 'Push', date: today, durationMin: '', hardness: null });
+    expect(draft).toMatchObject({ name: 'Push', date: today, durationMin: '', hardness: null, note: '' });
     expect(draft.old).toBeUndefined();
     const [bench, , run] = draft.exercises;
     expect(bench.sets.map(s => [s.setType, s.weight, s.reps, s.rpe])).toEqual([
       ['Warm-up', '40', '10', ''], ['Work', '60', '8', ''], ['Work', '62.5', '6', ''],
     ]);
     expect(bench.sets.map(s => s.id)).not.toContain('a');
-    expect(run.sets[0]).toMatchObject({ distanceKm: '5', minutes: '', runType: 'Zone 2' });
+    expect(run.sets[0]).toMatchObject({ distanceKm: '5', minutes: '', runType: 'Easy' });
   });
 
   it('fills a plan with planned numbers, then with last time', () => {
@@ -97,6 +97,20 @@ describe('editing', () => {
   });
 });
 
+it('replaces only empty rows with quick entry, and moves exercises', () => {
+  let draft = addExercise(startEmpty('Test', today), 'squat', []);
+  const { key } = draft.exercises[0];
+  draft = addShortcut(draft, key, '2x5x80', 'total')!;
+  draft = addShortcut(addSet(draft, key), key, '1x3x90', 'total')!;
+  expect(draft.exercises[0].sets.map(s => [s.reps, s.weight])).toEqual([['5', '80'], ['5', '80'], ['5', '80'], ['3', '90']]);
+  expect(addShortcut(draft, key, 'three', 'total')).toBeNull();
+
+  draft = addExercise(draft, 'dip', []);
+  const order = (d: typeof draft) => d.exercises.map(e => e.exerciseId);
+  expect(order(moveExercise(draft, key, 1))).toEqual(['dip', 'squat']);
+  expect(order(moveExercise(draft, key, -1))).toEqual(['squat', 'dip']);
+});
+
 describe('finishing', () => {
   const withRow = (exerciseId: string, row: object) => {
     const draft = addExercise(startEmpty('Test', today), exerciseId, []);
@@ -112,10 +126,17 @@ describe('finishing', () => {
 
   it('reports a half-filled row instead of dropping it, and leaves out empty rows', () => {
     const draft = withRow('squat', { reps: '5' });
-    expect(finish(draft).issues).toMatchObject([{ setId: draft.exercises[0].sets[0].id, field: 'weight' }]);
-    const extra = addExercise(withRow('squat', { weight: '80', reps: '5' }), 'deadlift', []);
-    expect(finish(extra).workout?.sets).toHaveLength(1);
+    expect(finish(draft).issues).toMatchObject([{ setId: draft.exercises[0].sets[0].id, field: 'weight', message: 'Set 1 has no weight. Fill it in or delete the set.' }]);
+    const ok = withRow('squat', { weight: '80', reps: '5' });
+    const { key, sets } = ok.exercises[0];
+    const blank = { ...sets[0], id: 'blank', weight: '', reps: '' };
+    expect(finish({ ...ok, exercises: [{ key, exerciseId: 'squat', sets: [sets[0], blank] }] }).workout?.sets).toHaveLength(1);
     expect(fields(startEmpty('Test', today))).toEqual(['exercises']);
+  });
+
+  it('reports an exercise where nothing is filled in', () => {
+    const draft = addExercise(withRow('squat', { weight: '80', reps: '5' }), 'deadlift', []);
+    expect(finish(draft).issues).toMatchObject([{ exerciseKey: draft.exercises[1].key, field: 'exercises' }]);
   });
 
   it('knows what each kind of exercise needs', () => {
@@ -134,5 +155,8 @@ describe('finishing', () => {
     const ok = withRow('squat', { weight: '80', reps: '5' });
     expect(fields({ ...ok, name: ' ', date: '2026-02-30', durationMin: '0' })).toEqual(['name', 'date', 'durationMin']);
     expect(fields({ ...ok, date: '2026-12-28' })).toEqual(['date']);
+    expect(fields({ ...ok, note: 'x'.repeat(501) })).toEqual(['note']);
+    expect(fields(withRow('squat', { weight: '80', reps: '5', rpe: '8.3' }))).toEqual(['rpe']);
+    expect(finish(withRow('squat', { weight: '80', reps: '5', rpe: '8,5' })).workout?.sets[0].rpe).toBe(8.5);
   });
 });

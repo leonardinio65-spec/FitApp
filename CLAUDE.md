@@ -2,6 +2,7 @@
 
 Workout tracker for the owner and a few friends. React 19, TypeScript, Vite, Tailwind, Firebase (Google sign-in, Firestore).
 The full feature plan, with formulas and sources: https://claude.ai/artifact/CiLc5JWAgWe53uLFMKchSv
+The developer specification (screens, behaviour, build order, acceptance checks): https://claude.ai/artifact/F6BBNzSjtewvzwTd4wSFEF. If the two disagree, the owner's latest message wins, then the specification.
 
 ## Working with the owner
 - The owner is a beginner at coding. Explain simply and say how to try each change.
@@ -29,6 +30,7 @@ The full feature plan, with formulas and sources: https://claude.ai/artifact/CiL
 - Only people on the guest list can use the new database: documents `guests/{email in lower case}`, added by hand in the Firebase console. Never put real addresses in this repository.
 - RPE, failure and run time are never copied from an earlier training, because they are results of that day.
 - Weights are stored in kg. Convert to lb only for display and typing.
+- New run types are Easy, Long, Interval and Tempo (`workout.ts`). The old types in `src/types.ts` are only for the old screens and conversion.
 - Unfinished: own exercises from old data need a load type and muscles before they can be imported.
 
 ## Known bugs in the current screens

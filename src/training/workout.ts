@@ -1,5 +1,7 @@
-import { MuscleGroup, RunType, SetType } from '../types';
+import { MuscleGroup, SetType } from '../types';
 import { LoadType, Muscle } from './exerciseLibrary';
+
+export type RunType = 'Easy' | 'Long' | 'Interval' | 'Tempo';
 
 /** One saved set. Which fields are filled depends on the exercise's LoadType. Weights are always kg. */
 export interface LoggedSet {
@@ -28,6 +30,8 @@ export interface Workout {
   durationMin?: number;
   /** Overall hardness, 0 to 10. */
   hardness?: number;
+  /** Up to 500 characters. */
+  note?: string;
   /** In the order they were done. */
   sets: LoggedSet[];
   /** Answers from the old app, kept so nothing is lost. Fatigue isn't the same question as hardness, so it isn't reused. */
@@ -51,7 +55,43 @@ export interface CustomExercise {
   load: LoadType;
   main: Muscle[];
   helpers: Muscle[];
+  /** Hidden from the picker. The history stays. */
+  archived?: boolean;
 }
+
+/** users/{uid} itself. A missing target means "no target", which is shown without judging. */
+export interface Profile {
+  name: string;
+  /** Only for showing and typing. Stored weights are always kg. */
+  unit: 'kg' | 'lb';
+  createdAt: number;
+  setupDone: boolean;
+  showRpe: boolean;
+  /** Work sets per week. */
+  muscleTargets?: Partial<Record<Muscle, number>>;
+  weeklyKmTarget?: number;
+  /** Library exercises the user doesn't want to see in the picker. */
+  hiddenExercises?: string[];
+}
+
+interface GoalBase {
+  id: string;
+  createdAt: number;
+  startDate: string;
+  /** Same unit as target: reps, kg, km or minutes, depending on the type. */
+  start: number;
+  target: number;
+  finishedDate?: string;
+}
+
+/** Weekly goals repeat every week, so they have no end date. */
+export type Goal = GoalBase & (
+  | { type: 'reps'; exerciseId: string; endDate: string }
+  | { type: 'weight'; exerciseId: string; reps: number; endDate: string }
+  | { type: 'body-weight'; endDate: string }
+  | { type: 'run-time'; distanceKm: number; endDate: string }
+  | { type: 'weekly-km' }
+);
 
 /** Firestore refuses undefined values. */
 export const withoutUndefined = <T extends object>(value: T): T =>

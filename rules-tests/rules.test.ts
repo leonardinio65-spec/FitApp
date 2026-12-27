@@ -4,14 +4,14 @@ import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from '
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
 import { saveWorkout } from '../src/training/storage';
-import { Workout } from '../src/training/workout';
+import { Goal, Profile, Workout } from '../src/training/workout';
 
 let env: RulesTestEnvironment;
 const as = (uid: string, email: string, verified = true) =>
   env.authenticatedContext(uid, { email, email_verified: verified }).firestore() as unknown as Firestore;
 
 const workout: Workout = {
-  id: 'w', name: 'Push', date: '2026-12-27', createdAt: 1, durationMin: 60, hardness: 7,
+  id: 'w', name: 'Push', date: '2026-12-27', createdAt: 1, durationMin: 60, hardness: 7, note: 'Good',
   sets: [{ id: 's', exerciseId: 'squat', setType: 'Work', weight: 80, reps: 5 }],
 };
 
@@ -44,6 +44,7 @@ it('keeps guests out of each other\'s data', async () => {
   const bob = as('bob', 'bob@example.com');
   await assertFails(getDoc(doc(bob, 'users/ann')));
   await assertFails(getDocs(collection(bob, 'users/ann/workouts')));
+  await assertFails(getDocs(collection(bob, 'users/ann/goals')));
   await assertFails(saveWorkout(bob, 'ann', workout));
   await assertFails(deleteDoc(doc(bob, 'users/ann/workouts/w')));
 });
@@ -67,11 +68,30 @@ it('checks every kind of data', async () => {
   const save = (path: string, data: object) => setDoc(doc(ann, `users/ann${path}`), data);
   const exercise = { id: 'c', name: 'Sled', group: 'Legs', load: 'total', main: ['Quads'], helpers: [] };
 
-  await assertSucceeds(save('', { name: 'Ann', unit: 'kg', createdAt: 1 }));
+  const profile: Profile = { name: 'Ann', unit: 'kg', createdAt: 1, setupDone: false, showRpe: true };
+  const goal: Goal = {
+    id: 'g', type: 'reps', exerciseId: 'pull-up', createdAt: 1, startDate: '2026-12-27', endDate: '2027-03-21', start: 12, target: 30,
+  };
+  const { endDate, ...noEnd } = goal;
+
+  await assertSucceeds(save('', profile));
+  await assertSucceeds(save('', {
+    ...profile, setupDone: true, muscleTargets: { Chest: 12 }, weeklyKmTarget: 20, hiddenExercises: ['dip'],
+  }));
+  await assertSucceeds(save('/goals/g', goal));
+  await assertSucceeds(save('/goals/g', { ...goal, finishedDate: '2027-02-01' }));
+  await assertSucceeds(save('/goals/g', { ...noEnd, type: 'weekly-km', target: 20 }));
   await assertSucceeds(save('/plans/p', { id: 'p', name: 'Legs', items: [{ exerciseId: 'squat', sets: [] }] }));
   await assertSucceeds(save('/exercises/c', exercise));
+  await assertSucceeds(save('/exercises/c', { ...exercise, archived: true }));
   await assertSucceeds(save('/weights/2026-12-27', { kg: 64.3 }));
 
+  await assertFails(save('', { ...profile, unit: 'stone' }));
+  await assertFails(save('/goals/g', noEnd));
+  await assertFails(save('/goals/g', { ...goal, endDate: '2026-01-01' }));
+  await assertFails(save('/goals/g', { ...goal, type: 'weight' }));
+  await assertFails(save('/goals/g', { ...goal, type: 'weekly-km' }));
+  await assertFails(save('/workouts/w', { ...workout, note: 'x'.repeat(501) }));
   await assertFails(save('/exercises/c', { ...exercise, main: [] }));
   await assertFails(save('/weights/today', { kg: 64.3 }));
   await assertFails(save('/weights/2026-12-27', { kg: 4 }));

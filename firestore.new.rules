@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Rules for the NEW Firebase project. firestore.rules belongs to the old database.
-// Data: users/{uid}, with workouts, plans, exercises (own ones) and weights below it.
+// Data: users/{uid}, with workouts, plans, exercises (own ones), weights and goals below it.
 // Guest list: guests/{email in lower case}, added by hand in the Firebase console.
 
 service cloud.firestore {
@@ -25,13 +25,18 @@ service cloud.firestore {
     }
 
     function isProfile(data) {
-      return data.keys().hasOnly(['name', 'unit', 'createdAt'])
+      return data.keys().hasOnly(['name', 'unit', 'createdAt', 'setupDone', 'showRpe', 'muscleTargets', 'weeklyKmTarget', 'hiddenExercises'])
         && isText(data.name, 100)
         && data.unit in ['kg', 'lb']
-        && data.createdAt is number;
+        && data.createdAt is number
+        && data.setupDone is bool
+        && data.showRpe is bool
+        && (!('muscleTargets' in data) || (data.muscleTargets is map && data.muscleTargets.size() <= 30))
+        && (!('weeklyKmTarget' in data) || isBetween(data.weeklyKmTarget, 0, 1000))
+        && (!('hiddenExercises' in data) || (data.hiddenExercises is list && data.hiddenExercises.size() <= 200));
     }
     function isWorkout(data, id) {
-      return data.keys().hasOnly(['id', 'name', 'date', 'createdAt', 'planId', 'durationMin', 'hardness', 'sets', 'old'])
+      return data.keys().hasOnly(['id', 'name', 'date', 'createdAt', 'planId', 'durationMin', 'hardness', 'note', 'sets', 'old'])
         && data.id == id
         && isText(data.name, 100)
         && isDay(data.date)
@@ -39,6 +44,7 @@ service cloud.firestore {
         && (!('planId' in data) || isText(data.planId, 128))
         && (!('durationMin' in data) || isBetween(data.durationMin, 0, 1440))
         && (!('hardness' in data) || isBetween(data.hardness, 0, 10))
+        && (!('note' in data) || isText(data.note, 500))
         && data.sets is list && data.sets.size() <= 500
         && (!('old' in data) || data.old is map);
     }
@@ -49,14 +55,29 @@ service cloud.firestore {
         && data.items is list && data.items.size() <= 100;
     }
     function isExercise(data, id) {
-      return data.keys().hasOnly(['id', 'name', 'group', 'load', 'main', 'helpers'])
+      return data.keys().hasOnly(['id', 'name', 'group', 'load', 'main', 'helpers', 'archived'])
         && data.id == id
         && isText(data.name, 100)
         && data.group in ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio']
         && data.load in ['total', 'per-hand', 'machine', 'added', 'assisted', 'time', 'run']
         && data.main is list && data.main.size() <= 20
         && (data.load == 'run' || data.main.size() > 0)
-        && data.helpers is list && data.helpers.size() <= 20;
+        && data.helpers is list && data.helpers.size() <= 20
+        && (!('archived' in data) || data.archived is bool);
+    }
+    function isGoal(data, id) {
+      return data.keys().hasOnly(['id', 'type', 'createdAt', 'startDate', 'endDate', 'finishedDate', 'start', 'target', 'exerciseId', 'reps', 'distanceKm'])
+        && data.id == id
+        && data.type in ['reps', 'weight', 'body-weight', 'run-time', 'weekly-km']
+        && data.createdAt is number
+        && isDay(data.startDate)
+        && ('endDate' in data ? data.type != 'weekly-km' && isDay(data.endDate) && data.endDate > data.startDate : data.type == 'weekly-km')
+        && (!('finishedDate' in data) || isDay(data.finishedDate))
+        && isBetween(data.start, 0, 100000)
+        && isBetween(data.target, 0, 100000) && data.target > 0
+        && (!(data.type in ['reps', 'weight']) || isText(data.exerciseId, 128))
+        && (data.type != 'weight' || isBetween(data.reps, 1, 1000))
+        && (data.type != 'run-time' || isBetween(data.distanceKm, 0.1, 1000));
     }
 
     // Lets the app tell someone whether they are on the list. Nobody can list or change it from the app.
@@ -81,6 +102,10 @@ service cloud.firestore {
       match /exercises/{id} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isExercise(request.resource.data, id);
+      }
+      match /goals/{id} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isGoal(request.resource.data, id);
       }
       // One weight per day: the day is the document's name. Always kg.
       match /weights/{day} {

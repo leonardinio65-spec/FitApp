@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
-import { RunType, SetType } from '../types';
+import { SetType } from '../types';
 import { LoadType } from './exerciseLibrary';
-import { byNewest, LoggedSet, Plan, PlannedSet, withoutUndefined, Workout } from './workout';
+import { byNewest, LoggedSet, Plan, PlannedSet, RunType, withoutUndefined, Workout } from './workout';
 
 /**
  * The workout while it is being typed in: one editable list, turned into a Workout once, by finishDraft.
@@ -17,6 +17,7 @@ export interface Draft {
   exercises: DraftExercise[];
   durationMin: string;
   hardness: number | null;
+  note: string;
   old?: Workout['old'];
 }
 
@@ -59,7 +60,7 @@ const suggestSet = (from: PlannedSet): DraftSet => ({
 });
 
 const newDraft = (name: string, date: string, exercises: DraftExercise[] = [], planId?: string): Draft => ({
-  id: uuidv4(), name, date, createdAt: Date.now(), planId, exercises, durationMin: '', hardness: null,
+  id: uuidv4(), name, date, createdAt: Date.now(), planId, exercises, durationMin: '', hardness: null, note: '',
 });
 
 const newExercise = (exerciseId: string, sets: DraftSet[]): DraftExercise => ({
@@ -121,6 +122,7 @@ export const editWorkout = (workout: Workout): Draft => ({
   })))),
   durationMin: toText(workout.durationMin),
   hardness: workout.hardness ?? null,
+  note: workout.note ?? '',
   old: workout.old,
 });
 
@@ -149,6 +151,16 @@ export const addSet = (draft: Draft, key: string): Draft =>
 
 export const updateSet = (draft: Draft, key: string, setId: string, change: Partial<Omit<DraftSet, 'id'>>): Draft =>
   updateExercise(draft, key, e => ({ ...e, sets: e.sets.map(s => (s.id === setId ? { ...s, ...change } : s)) }));
+
+/** Swaps an exercise with its neighbour: -1 is up, 1 is down. */
+export function moveExercise(draft: Draft, key: string, step: -1 | 1): Draft {
+  const from = draft.exercises.findIndex(e => e.key === key);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= draft.exercises.length) return draft;
+  const exercises = [...draft.exercises];
+  [exercises[from], exercises[to]] = [exercises[to], exercises[from]];
+  return { ...draft, exercises };
+}
 
 export type Removed =
   | { kind: 'set'; key: string; index: number; set: DraftSet }
@@ -193,13 +205,19 @@ export function parseSetsShortcut(text: string, load: LoadType): DraftSet[] | nu
   }));
 }
 
+/** Quick entry replaces empty rows and leaves filled ones. Null when the text can't be read. */
+export function addShortcut(draft: Draft, key: string, text: string, load: LoadType): Draft | null {
+  const added = parseSetsShortcut(text, load);
+  return added && updateExercise(draft, key, e => ({ ...e, sets: [...e.sets.filter(s => !isBlank(s)), ...added] }));
+}
+
 // ---------- Finishing ----------
 
 export interface Issue {
-  /** Where to show the message. Missing for the workout itself. */
+  /** Where to show the message. Missing for the workout itself; without setId it is about the whole exercise. */
   exerciseKey?: string;
   setId?: string;
-  field: NumberField | 'name' | 'date' | 'exercises' | 'durationMin';
+  field: NumberField | 'name' | 'date' | 'exercises' | 'durationMin' | 'note';
   message: string;
 }
 
@@ -211,13 +229,15 @@ const isRealDate = (date: string) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
 };
 
-const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: string }> = {
-  weight: { ok: n => n <= 2000, message: 'Enter a weight in kg, such as 62.5' },
-  reps: { ok: n => Number.isInteger(n) && n >= 1 && n <= 1000, message: 'Enter whole reps, at least 1. To remove a set, delete it' },
-  rpe: { ok: n => n >= 1 && n <= 10, message: 'RPE goes from 1 to 10' },
-  seconds: { ok: n => n > 0 && n <= 86_400, message: 'Enter the time in seconds' },
-  distanceKm: { ok: n => n > 0 && n <= 1000, message: 'Enter the distance in km' },
-  minutes: { ok: n => n > 0 && n <= 10_000, message: 'Enter the time in minutes' },
+const MAX_SETS = 500;
+
+const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: string; missing?: string }> = {
+  weight: { ok: n => n <= 2000, message: 'Enter a weight in kg, such as 62.5', missing: 'no weight' },
+  reps: { ok: n => Number.isInteger(n) && n >= 1 && n <= 1000, message: 'Enter whole reps, at least 1. To remove a set, delete it', missing: 'no reps' },
+  rpe: { ok: n => n >= 1 && n <= 10 && Number.isInteger(n * 2), message: 'RPE goes from 1 to 10 in steps of 0.5' },
+  seconds: { ok: n => n > 0 && n <= 86_400, message: 'Enter the time in seconds', missing: 'no time' },
+  distanceKm: { ok: n => n > 0 && n <= 1000, message: 'Enter the distance in km', missing: 'no distance' },
+  minutes: { ok: n => n > 0 && n <= 10_000, message: 'Enter the time in minutes', missing: 'no time' },
   calories: { ok: n => n <= 100_000, message: 'Enter calories as a number' },
   elevationM: { ok: n => n <= 20_000, message: 'Enter elevation in metres' },
 };
@@ -235,8 +255,8 @@ function requiredFields(set: DraftSet, load: LoadType | undefined): NumberField[
 }
 
 /**
- * Turns the draft into a workout, or lists what is missing. Only rows with nothing typed in are left out;
- * a half-filled row is always an issue, never dropped silently.
+ * Turns the draft into a workout, or lists what is missing. Only rows with nothing typed in are left out.
+ * A half-filled row, or an exercise where every row is empty, is always an issue, never dropped silently.
  * `today` is the user's calendar day.
  */
 export function finishDraft(
@@ -258,15 +278,26 @@ export function finishDraft(
     if (!(durationMin > 0 && durationMin <= 1440)) issues.push({ field: 'durationMin', message: 'Enter the duration in minutes' });
   }
 
+  const note = draft.note.trim();
+  if (note.length > 500) issues.push({ field: 'note', message: 'Keep the note under 500 characters' });
+
+  if (draft.exercises.length === 0) issues.push({ field: 'exercises', message: 'Add at least one exercise' });
   for (const { key, exerciseId, sets: rows } of draft.exercises) {
+    if (rows.every(isBlank)) {
+      issues.push({ exerciseKey: key, field: 'exercises', message: 'This exercise has no sets. Fill one in or remove the exercise.' });
+      continue;
+    }
     const load = loadOf(exerciseId);
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       if (isBlank(row)) continue;
       const required = requiredFields(row, load);
       const values: Partial<Record<NumberField, number>> = {};
       for (const field of NUMBER_FIELDS) {
         if (!row[field].trim()) {
-          if (required.includes(field)) issues.push({ exerciseKey: key, setId: row.id, field, message: LIMITS[field].message });
+          if (required.includes(field)) {
+            const message = `Set ${index + 1} has ${LIMITS[field].missing}. Fill it in or delete the set.`;
+            issues.push({ exerciseKey: key, setId: row.id, field, message });
+          }
           continue;
         }
         const n = parseNumber(row[field]);
@@ -279,13 +310,13 @@ export function finishDraft(
       sets.push(withoutUndefined({ id: row.id, exerciseId, setType: row.setType, runType: row.runType, ...values }));
     }
   }
-  if (sets.length === 0) issues.push({ field: 'exercises', message: 'Add at least one set' });
+  if (sets.length > MAX_SETS) issues.push({ field: 'exercises', message: `A workout can have up to ${MAX_SETS} sets` });
   if (issues.length > 0) return { workout: null, issues };
 
   return {
     workout: withoutUndefined({
       id: draft.id, name, date: draft.date, createdAt: draft.createdAt, planId: draft.planId,
-      durationMin, hardness: draft.hardness ?? undefined, sets, old: draft.old,
+      durationMin, hardness: draft.hardness ?? undefined, note: note || undefined, sets, old: draft.old,
     }),
     issues: [],
   };
