@@ -9,7 +9,7 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Ask before merging. Settle the look of a main screen before building it.
 
 ## Safety
-- `firebase-applet-config.json` still points to the OLD database, which holds real training data and is shared with the old live app. Don't write to it or test against it. Remove this line once the new Firebase project is connected.
+- The app uses the new Firebase project `fitapp-5219a`. Test with the emulator, never against it. The old project `gen-lang-client-0934181657` holds the owner's old training data and belongs to the old live app: don't touch it.
 - Leave the old app, its repository and its Vercel project alone.
 - This repository is public. Never commit backups, email addresses or private keys.
 - Old data is copied into the new format with `src/training/convertOldData.ts`. Never delete or change the originals.
@@ -24,8 +24,12 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Compare running pace only within the same run type.
 - Weeks run Monday to Sunday. Dates are calendar days, not timestamps.
 
-## New version (built beside the old screens, not connected yet)
+## New version
 - `src/training/workout.ts` is the saved format, `draft.ts` the logging logic, `storage.ts` the Firestore access. Screens should call these and keep no rules of their own.
+- `src/App.tsx` does sign-in, guest check, profile and data, then shows the logging screen. `src/account/` has the sign-in screens. The profile is created automatically at the first sign-in.
+- The old screens (`src/components/`, `useWorkoutStore.tsx`, `BackupCard.tsx`) are no longer shown and don't fit the new database. Replace them with the new design, don't reconnect them.
+- The new website is https://fit-app-two-mu.vercel.app, built from `main`. Vercel's Node.js version is set to 24.
+- The owner decided to start empty. The old data can still be imported later.
 - `src/log/LogScreen.tsx` is the new logging screen (option A, the list you edit). It gets its data as props, so it isn't tied to a database. Try it with made-up data: `npm run preview:screens`.
 - Colours of the new screens are named values in `src/theme.css`. The owner chose black with yellow (main) and blue (second), not green.
 - Quick entry replaces the work sets, keeps warm-ups and can be undone, as in the design.
@@ -36,11 +40,7 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - New run types are Easy, Long, Interval and Tempo (`workout.ts`). The old types in `src/types.ts` are only for the old screens and conversion.
 - Unfinished in logging: weights in lb, creating own exercises, managing plans, the five-tab navigation.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
-- Unfinished: the screens for sign-in, setup, settings and import (designed, waiting for the owner's OK).
-
-## Known bugs in the current screens
-- `firestore.rules` rejects `bodyWeight`, so new profiles fail to save and starter exercises are rewritten at every load.
-- `WorkoutSession.tsx` refills the form with sets already logged (duplicates), skips rows without a weight, and loses unlogged rows on a tab switch.
+- Unfinished: the screens for setup, settings and import, and Home, Progress, Plans, History and Exercises (designed, waiting for the owner's OK). Until settings exist, "Log out" is at the bottom of the start screen.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

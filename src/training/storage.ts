@@ -1,10 +1,10 @@
-import { collection, deleteDoc, doc, Firestore, getDocsFromServer, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromServer, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { Draft } from './draft';
 import type { ImportData } from './importBackup';
-import { byNewest, Workout } from './workout';
+import { byNewest, Profile, Workout } from './workout';
 
 /*
- * New-format storage. No screen uses it yet: the app is still connected to the old database.
+ * New-format storage.
  * The database is passed in, so tests run against a local practice database.
  */
 
@@ -20,9 +20,29 @@ export const watchWorkouts = (
   db: Firestore, uid: string, onChange: (workouts: Workout[]) => void, onError: (error: Error) => void,
 ) => onSnapshot(
   collection(db, 'users', uid, 'workouts'),
-  snapshot => onChange(snapshot.docs.map(d => d.data() as Workout).sort(byNewest)),
+  snapshot => {
+    // Without a connection the first answer is empty. That doesn't mean there are no workouts.
+    if (snapshot.empty && snapshot.metadata.fromCache) return;
+    onChange(snapshot.docs.map(d => d.data() as Workout).sort(byNewest));
+  },
   onError,
 );
+
+/** Whether this address is on the guest list. Asks the server, because the answer can change. */
+export const isGuest = async (db: Firestore, email: string) =>
+  (await getDocFromServer(doc(db, 'guests', email.toLowerCase()))).exists();
+
+/** Everyone gets their profile at the first sign-in. An existing one is never changed. */
+export async function loadProfile(db: Firestore, uid: string, name: string | null): Promise<Profile> {
+  const ref = doc(db, 'users', uid);
+  const saved = await getDocFromServer(ref);
+  if (saved.exists()) return saved.data() as Profile;
+  const profile: Profile = {
+    name: name?.trim().slice(0, 100) || 'Me', unit: 'kg', createdAt: Date.now(), setupDone: false, showRpe: true,
+  };
+  await setDoc(ref, profile);
+  return profile;
+}
 
 const BATCH_SIZE = 50;
 

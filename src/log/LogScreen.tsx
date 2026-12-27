@@ -33,11 +33,13 @@ export interface LogScreenProps {
   showRpe?: boolean;
   /** Must resolve only when the server has confirmed. Saving the same id again replaces the workout. */
   onSave: (workout: Workout) => Promise<unknown>;
+  /** Shown on the start screen until the settings screen exists. */
+  onLogOut?: () => void;
 }
 
 const isWide = () => window.matchMedia('(min-width: 64rem)').matches;
 
-export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hiddenExercises, showRpe = true, onSave }: LogScreenProps) {
+export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hiddenExercises, showRpe = true, onSave, onLogOut }: LogScreenProps) {
   const { view, go, back } = useViewHistory<View>('start');
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(uid));
   const [stored, setStored] = useState(true);
@@ -148,7 +150,7 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
       {shown === 'start' && (
         <StartView workouts={workouts} plans={plans} draft={draft} today={today} catalog={catalog}
           onContinue={() => go('workout')} onRepeat={w => open(repeatWorkout(w, today))}
-          onPlan={p => open(startFromPlan(p, today, workouts))} onEmpty={() => open(startEmpty('Workout', today))} />
+          onPlan={p => open(startFromPlan(p, today, workouts))} onEmpty={() => open(startEmpty('Workout', today))} onLogOut={onLogOut} />
       )}
       {shown === 'workout' && draft && (
         <WorkoutView draft={draft} workouts={workouts} catalog={catalog} today={today} showRpe={showRpe} online={online} stored={stored}

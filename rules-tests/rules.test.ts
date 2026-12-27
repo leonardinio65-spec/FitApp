@@ -3,7 +3,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnviro
 import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
-import { importData, saveWorkout } from '../src/training/storage';
+import { importData, isGuest, loadProfile, saveWorkout } from '../src/training/storage';
 import { Goal, Profile, Workout } from '../src/training/workout';
 
 let env: RulesTestEnvironment;
@@ -61,6 +61,16 @@ it('shows people only their own guest entry and never lets them change it', asyn
   await assertFails(getDoc(doc(eve, 'guests/ann@example.com')));
   await assertFails(getDocs(collection(eve, 'guests')));
   await assertFails(setDoc(doc(eve, 'guests/eve@example.com'), {}));
+});
+
+it('creates a profile at the first sign-in and keeps it afterwards', async () => {
+  const ann = as('ann', 'ann@example.com');
+  expect(await isGuest(ann, 'Ann@Example.com')).toBe(true);
+  expect(await isGuest(as('eve', 'eve@example.com'), 'eve@example.com')).toBe(false);
+  const first = await loadProfile(ann, 'ann', 'Ann');
+  expect(first).toMatchObject({ name: 'Ann', unit: 'kg', setupDone: false });
+  expect(await loadProfile(ann, 'ann', 'Other name')).toEqual(first);
+  await assertFails(loadProfile(as('eve', 'eve@example.com'), 'eve', 'Eve'));
 });
 
 it('checks every kind of data', async () => {

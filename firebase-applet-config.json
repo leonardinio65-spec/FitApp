@@ -1,10 +1,8 @@
 {
-  "projectId": "gen-lang-client-0934181657",
-  "appId": "1:766926583861:web:7dd302be8ab972950a197c",
-  "apiKey": "AIzaSyDDte2JAP8ROKRVOMnR5GTqspkvj4aWEoA",
-  "authDomain": "gen-lang-client-0934181657.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-67b99386-9b55-43e2-a8cc-656cb6b87a88",
-  "storageBucket": "gen-lang-client-0934181657.firebasestorage.app",
-  "messagingSenderId": "766926583861",
-  "measurementId": ""
+  "projectId": "fitapp-5219a",
+  "appId": "1:297742448573:web:015630c27fb109f1e884d4",
+  "apiKey": "AIzaSyAfmfpDqiOU5nlw-3kNySEWbLoJsAF-LJg",
+  "authDomain": "fitapp-5219a.firebaseapp.com",
+  "storageBucket": "fitapp-5219a.firebasestorage.app",
+  "messagingSenderId": "297742448573"
 }
