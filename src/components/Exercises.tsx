@@ -3,6 +3,7 @@ import { Pin, Plus, Search, Edit2, Trash2, Save, X } from 'lucide-react';
 import { useWorkoutStore } from '../useWorkoutStore';
 import { MuscleGroup } from '../types';
 import { cn } from './Layout';
+import { BackupCard } from './BackupCard';
 
 export function ExercisesView() {
   const { exercises, togglePinExercise, addExercise, updateExercise, deleteExercise, bodyWeight, updateBodyWeight } = useWorkoutStore();
@@ -85,6 +86,8 @@ export function ExercisesView() {
           <span className="text-gray-400 font-mono">kg</span>
         </div>
       </section>
+
+      <BackupCard />
 
       {isAdding && (
         <section className="bg-[#1A1A1A] rounded-2xl p-5 border border-[#39FF14]/50 space-y-4 animate-in fade-in slide-in-from-top-4">
