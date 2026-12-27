@@ -56,10 +56,18 @@ export function describeSets(load: LoadType | undefined, sets: AnySet[]): string
 export const isChanged = (typed: string, before: number | undefined) =>
   before !== undefined && typed.trim() !== '' && parseNumber(typed) !== before;
 
-export function formatPace(minutes: number, km: number) {
-  const seconds = Math.round((minutes / km) * 60);
+/** 36.5 minutes as "36:30". */
+export function formatMinutes(minutes: number) {
+  const seconds = Math.round(minutes * 60);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+export const formatPace = (minutes: number, km: number) => formatMinutes(minutes / km);
+
+/** At most one decimal, without a needless ".0". */
+export const formatNumber = (n: number) => String(Math.round(n * 10) / 10);
+
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The user's own calendar day, not the UTC day. */
 export const dayOf = (d: Date) =>

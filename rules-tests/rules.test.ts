@@ -3,8 +3,10 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnviro
 import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
-import { importData, isGuest, loadProfile, saveWorkout } from '../src/training/storage';
-import { Goal, Profile, Workout } from '../src/training/workout';
+import {
+  deletePlan, importData, isGuest, loadProfile, saveExercise, savePlan, saveWorkout, updateProfile, watchExercises, watchPlans, watchProfile,
+} from '../src/training/storage';
+import { CustomExercise, Goal, Plan, Profile, Workout } from '../src/training/workout';
 
 let env: RulesTestEnvironment;
 const as = (uid: string, email: string, verified = true) =>
@@ -138,4 +140,27 @@ it('imports many workouts, can be repeated, and never overwrites later changes',
   const saved = await getDocs(collection(ann, 'users/ann/workouts'));
   expect(saved.size).toBe(120);
   expect(saved.docs.find(d => d.id === 'old-0')!.data().name).toBe('Edited');
+});
+
+it('saves plans, own exercises and settings, each only for their owner', async () => {
+  const ann = as('ann', 'ann@example.com');
+  const bob = as('bob', 'bob@example.com');
+  const plan: Plan = { id: 'p', name: 'Legs', items: [{ exerciseId: 'squat', sets: [] }, { exerciseId: 'running', sets: [{ setType: 'Work', distanceKm: 5 }] }] };
+  const exercise: CustomExercise = { id: 'e', name: 'Sled push', group: 'Legs', load: 'total', main: ['Quads'], helpers: [], archived: true };
+  const first = <T>(watch: (onChange: (value: T) => void, onError: (error: Error) => void) => () => void) =>
+    new Promise<T>((resolve, reject) => { const stop = watch(value => { resolve(value); setTimeout(() => stop()); }, reject); });
+
+  await loadProfile(ann, 'ann', 'Ann');
+  await assertSucceeds(savePlan(ann, 'ann', plan));
+  await assertSucceeds(saveExercise(ann, 'ann', exercise));
+  await assertSucceeds(updateProfile(ann, 'ann', { hiddenExercises: ['dip'] }));
+  expect(await first<Plan[]>((ok, no) => watchPlans(ann, 'ann', ok, no))).toEqual([plan]);
+  expect(await first<CustomExercise[]>((ok, no) => watchExercises(ann, 'ann', ok, no))).toEqual([exercise]);
+  expect(await first<Profile>((ok, no) => watchProfile(ann, 'ann', ok, no))).toMatchObject({ name: 'Ann', hiddenExercises: ['dip'] });
+
+  await assertFails(savePlan(bob, 'ann', plan));
+  await assertFails(deletePlan(bob, 'ann', 'p'));
+  await assertFails(saveExercise(bob, 'ann', exercise));
+  await assertFails(updateProfile(bob, 'ann', { hiddenExercises: [] }));
+  await assertSucceeds(deletePlan(ann, 'ann', 'p'));
 });

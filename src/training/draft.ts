@@ -49,7 +49,7 @@ const toText = (n?: number) => (n === undefined ? '' : String(n));
  * A suggestion for a new set. RPE, failure and run time are results of the day itself,
  * so they are never copied: an unchanged copy would record something that didn't happen.
  */
-const suggestSet = (from: PlannedSet): DraftSet => ({
+export const suggestSet = (from: PlannedSet): DraftSet => ({
   ...blankSet(),
   setType: from.setType === 'Warm-up' ? 'Warm-up' : 'Work',
   weight: toText(from.weight),
@@ -59,11 +59,11 @@ const suggestSet = (from: PlannedSet): DraftSet => ({
   runType: from.runType,
 });
 
-const newDraft = (name: string, date: string, exercises: DraftExercise[] = [], planId?: string): Draft => ({
+export const newDraft = (name: string, date: string, exercises: DraftExercise[] = [], planId?: string): Draft => ({
   id: uuidv4(), name, date, createdAt: Date.now(), planId, exercises, durationMin: '', hardness: null, note: '',
 });
 
-const newExercise = (exerciseId: string, sets: DraftSet[]): DraftExercise => ({
+export const newExercise = (exerciseId: string, sets: DraftSet[]): DraftExercise => ({
   key: uuidv4(), exerciseId, sets: sets.length > 0 ? sets : [blankSet()],
 });
 
@@ -93,11 +93,12 @@ export function startFromPlan(plan: Plan, date: string, workouts: Workout[]): Dr
   const exercises = plan.items.map(({ exerciseId, sets }) => {
     const last = lastSetsOf(workouts, exerciseId, date);
     if (sets.length === 0) return newExercise(exerciseId, last.map(suggestSet));
+    const lastWarmUps = last.filter(s => s.setType === 'Warm-up');
     const lastWork = last.filter(s => s.setType !== 'Warm-up');
-    let workIndex = 0;
+    let warmUps = 0;
+    let work = 0;
     return newExercise(exerciseId, sets.map(planned => {
-      if (planned.setType === 'Warm-up') return suggestSet(planned);
-      const before = lastWork[workIndex++] ?? lastWork.at(-1);
+      const before = planned.setType === 'Warm-up' ? lastWarmUps[warmUps++] : lastWork[work++] ?? lastWork.at(-1);
       return suggestSet({ ...planned, weight: planned.weight ?? before?.weight });
     }));
   });
@@ -239,7 +240,7 @@ const isRealDate = (date: string) => {
 
 const MAX_SETS = 500;
 
-const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: string; missing?: string }> = {
+export const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: string; missing?: string }> = {
   weight: { ok: n => n <= 2000, message: 'Enter a weight in kg, such as 62.5', missing: 'no weight' },
   reps: { ok: n => Number.isInteger(n) && n >= 1 && n <= 1000, message: 'Enter whole reps, at least 1. To remove a set, delete it', missing: 'no reps' },
   rpe: { ok: n => n >= 1 && n <= 10 && Number.isInteger(n * 2), message: 'RPE goes from 1 to 10 in steps of 0.5' },
