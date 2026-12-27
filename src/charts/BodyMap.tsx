@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Muscle } from '../training/exerciseLibrary';
 
 /* Half a body each. The other half is the same, mirrored. */
@@ -36,25 +37,41 @@ const SHAPES: Record<'Front' | 'Back', { body: string; muscles: [Muscle, string]
   },
 };
 
-export interface MuscleLook { fill: string; stroke: string }
+export interface MuscleLook {
+  /** A colour, or 'stripes'. */
+  fill: string;
+  stroke: string;
+  chosen?: boolean;
+}
 
-/** Front and back of a body, with every muscle in the look it is given. */
-export function BodyMap({ lookOf, label }: { lookOf: (muscle: Muscle) => MuscleLook; label: string }) {
+/** Front and back of a body, with every muscle in the look it is given. Tapping is extra: offer a list with the same choices. */
+export function BodyMap({ lookOf, label, onPick, className = 'max-w-[14.375rem]' }: {
+  lookOf: (muscle: Muscle) => MuscleLook; label: string; onPick?: (muscle: Muscle) => void; className?: string;
+}) {
+  const id = useId().replace(/\W/g, '');
   return (
-    <div className="mx-auto grid w-full max-w-[14.375rem] grid-cols-2 gap-2">
+    <div className={`mx-auto grid w-full grid-cols-2 gap-2 ${className}`}>
       {(['Front', 'Back'] as const).map(side => {
         const half = (
           <>
             <path d={SHAPES[side].body} className="fill-field stroke-field" strokeWidth="5" strokeLinejoin="round" />
             {SHAPES[side].muscles.map(([muscle, d]) => {
-              const { fill, stroke } = lookOf(muscle);
-              return <path key={muscle} d={d} fill={fill} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />;
+              const { fill, stroke, chosen } = lookOf(muscle);
+              return (
+                <path key={muscle} d={d} fill={fill === 'stripes' ? `url(#${id}${side})` : fill} stroke={chosen ? 'var(--color-ink)' : stroke}
+                  strokeWidth={chosen ? 3 : 1.5} strokeLinejoin="round" pointerEvents="all" className={onPick && 'cursor-pointer'} onClick={onPick && (() => onPick(muscle))} />
+              );
             })}
           </>
         );
         return (
           <div key={side} className="flex flex-col gap-1">
             <svg viewBox="8 2 144 322" role="img" aria-label={`${side} of the body. ${label}`} className="block h-auto w-full">
+              <defs>
+                <pattern id={id + side} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <path d="M0 0H6V6H0z" className="fill-stripe-light" /><path d="M0 0V6" className="stroke-stripe-dark" strokeWidth="3" />
+                </pattern>
+              </defs>
               <ellipse cx="80" cy="20" rx="13" ry="16" className="fill-field" />
               <g>{half}</g>
               <g transform="translate(160 0) scale(-1 1)">{half}</g>

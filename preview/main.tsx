@@ -8,7 +8,7 @@ import './preview.css';
 import { dayBefore, dayOf } from '../src/log/format';
 import { MainScreen } from '../src/app/MainScreen';
 import { AppActions, AppData } from '../src/app/types';
-import { byNewest, LoggedSet, Plan, Workout } from '../src/training/workout';
+import { byNewest, LoggedSet, Plan, RunType, Workout } from '../src/training/workout';
 
 const options = new URLSearchParams(location.search);
 
@@ -16,11 +16,11 @@ const day = (ago: number) => Array.from({ length: ago }).reduce<string>(d => day
 
 /** [exercise, sets as [weight or km, reps or minutes, RPE, type]] */
 type Row = [number, number, number?, LoggedSet['setType']?];
-const workout = (name: string, ago: number, exercises: [string, Row[]][]): Workout => ({
+const workout = (name: string, ago: number, exercises: [string, Row[]][], runType: RunType = 'Easy'): Workout => ({
   id: `sample-${ago}`, name, date: day(ago), createdAt: 1000 - ago, durationMin: 60, hardness: 7,
   sets: exercises.flatMap(([exerciseId, rows], e) => rows.map(([a, b, rpe, setType = 'Work'], s): LoggedSet => ({
     id: `${ago}-${e}-${s}`, exerciseId, setType, ...(rpe && { rpe }),
-    ...(exerciseId === 'running' ? { distanceKm: a, minutes: b, runType: 'Easy' }
+    ...(exerciseId === 'running' ? { distanceKm: a, minutes: b, runType }
       : exerciseId === 'plank' ? { weight: a, seconds: b } : { weight: a, reps: b }),
   }))),
 });
@@ -63,6 +63,7 @@ const EARLIER = Array.from({ length: 9 }, (_, i) => i + 1).flatMap(w => [
     ['plank', [[0, 55 - 5 * Math.floor(w / 3), 8]]],
   ]),
   workout('Easy run', 7 + 7 * w, [['running', [[6 - Math.floor(w / 4), 37 - Math.floor(w / 4) * 6 + w / 4, 5]]]]),
+  workout('Long run', 2 + 7 * w, [['running', [[w === 1 ? 12 : 10.5 - w / 2, w === 1 ? 77 : 67 - 3 * w, 6]]]], 'Long'),
 ]);
 
 /** Three months of weights with some missed days. */

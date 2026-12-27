@@ -12,4 +12,10 @@
   --color-on-main: #1A1400;
   --color-second: #4DA3FF;
   --color-danger: #FF7A7A;
+  /* Muscle map: lighter means more sets. Far above the target has stripes, so colour is never the only sign. */
+  --color-level-1: #5E4F00;
+  --color-level-2: #A88C00;
+  --color-stripe-light: #FFF2A8;
+  --color-stripe-dark: #8A6E00;
+  --color-no-target: #51606F;
 }

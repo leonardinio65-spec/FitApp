@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { paceTicks } from '../charts/scale';
 import { averageOn, bigJump, parseBodyWeight } from './bodyWeight';
 import { buildCatalog } from './catalog';
-import { mondayOf, summariseWeek } from './summary';
+import { bigStep, levelOf, mondayOf, runsOf, summariseWeek } from './summary';
 import { Workout } from './workout';
 
 describe('body weight', () => {
@@ -38,5 +39,39 @@ it('sums a week from Monday to Sunday', () => {
   ];
   expect(summariseWeek(workouts, buildCatalog(), '2026-12-21')).toEqual({
     days: 2, workSets: 2, km: 7.5, muscles: { Chest: 2, 'Front delts': 1, Triceps: 1 },
+  });
+});
+
+it('gives each muscle a level compared with its target', () => {
+  expect([[0, 10], [4.5, 10], [5, 10], [9.5, 10], [10, 10], [15, 10], [15.5, 10], [3, 0], [3, undefined], [0, 0]].map(([sets, target]) => levelOf(sets!, target)))
+    .toEqual(['none', 'low', 'half', 'half', 'reached', 'reached', 'far-above', 'no-target', 'no-target', 'none']);
+});
+
+describe('running', () => {
+  const run = (date: string, ...sets: Partial<Workout['sets'][number]>[]): Workout =>
+    ({ id: date, name: 'Run', date, createdAt: 0, sets: sets.map((s, i) => ({ id: `${date}${i}`, exerciseId: 'running', ...s })) });
+  const workouts = [
+    run('2026-12-20', { distanceKm: 11.1, minutes: 70, runType: 'Long' }),
+    run('2026-12-10', { distanceKm: 10, minutes: 64, runType: 'Long' }),
+    run('2026-12-01', { distanceKm: 1, minutes: 7, runType: 'Easy' }, { distanceKm: 2, minutes: 9, runType: 'Tempo' }, { distanceKm: 2, minutes: 10, runType: 'Tempo' }),
+    run('2026-10-01', { distanceKm: 20, runType: 'Long' }),
+  ];
+
+  it('adds up the sets of a run, but compares pace only within one type', () => {
+    expect(runsOf(workouts, buildCatalog()).map(r => r.km)).toEqual([20, 5, 10, 11.1]);
+    expect(runsOf(workouts, buildCatalog(), 'Tempo').map(r => [r.km, r.minutes])).toEqual([[4, 19]]);
+    // The run without a time has no pace.
+    expect(runsOf(workouts, buildCatalog(), 'Long').map(r => r.km)).toEqual([10, 11.1]);
+  });
+
+  it('notices a run more than 10% longer than the longest in the 30 days before', () => {
+    const runs = runsOf(workouts, buildCatalog());
+    expect(runs.map(r => bigStep(r, runs))).toEqual([null, null, 5, 10]);
+    expect(bigStep({ ...runs[3], km: 11 }, runs)).toBeNull();
+  });
+
+  it('draws pace lines at round seconds', () => {
+    expect(paceTicks(6, 6.6).map(m => Math.round(m * 60))).toEqual([360, 380, 400]);
+    expect(paceTicks(6, 6).map(m => Math.round(m * 60))).toEqual([360, 370]);
   });
 });
