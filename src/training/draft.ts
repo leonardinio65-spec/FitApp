@@ -164,6 +164,7 @@ export function moveExercise(draft: Draft, key: string, step: -1 | 1): Draft {
 
 export type Removed =
   | { kind: 'set'; key: string; index: number; set: DraftSet }
+  | { kind: 'all-sets'; key: string; sets: DraftSet[] }
   | { kind: 'exercise'; index: number; exercise: DraftExercise };
 
 export function removeSet(draft: Draft, key: string, setId: string): { draft: Draft; removed: Removed | null } {
@@ -190,6 +191,7 @@ export function undoRemove(draft: Draft, removed: Removed): Draft {
   if (removed.kind === 'exercise') {
     return { ...draft, exercises: insertAt(draft.exercises, removed.index, removed.exercise) };
   }
+  if (removed.kind === 'all-sets') return updateExercise(draft, removed.key, e => ({ ...e, sets: removed.sets }));
   return updateExercise(draft, removed.key, e => ({ ...e, sets: insertAt(e.sets, removed.index, removed.set) }));
 }
 
@@ -205,10 +207,16 @@ export function parseSetsShortcut(text: string, load: LoadType): DraftSet[] | nu
   }));
 }
 
-/** Quick entry replaces empty rows and leaves filled ones. Null when the text can't be read. */
-export function addShortcut(draft: Draft, key: string, text: string, load: LoadType): Draft | null {
+/** Quick entry replaces the work sets and keeps filled warm-ups. Null when the text can't be read. */
+export function applyShortcut(draft: Draft, key: string, text: string, load: LoadType): { draft: Draft; removed: Removed } | null {
   const added = parseSetsShortcut(text, load);
-  return added && updateExercise(draft, key, e => ({ ...e, sets: [...e.sets.filter(s => !isBlank(s)), ...added] }));
+  const sets = draft.exercises.find(e => e.key === key)?.sets;
+  if (!added || !sets) return null;
+  const warmUps = sets.filter(s => s.setType === 'Warm-up' && !isBlank(s));
+  return {
+    draft: updateExercise(draft, key, e => ({ ...e, sets: [...warmUps, ...added] })),
+    removed: { kind: 'all-sets', key, sets },
+  };
 }
 
 // ---------- Finishing ----------
@@ -222,7 +230,7 @@ export interface Issue {
 }
 
 /** Accepts "62.5" and "62,5". NaN for anything else. */
-const parseNumber = (text: string) => (/^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+export const parseNumber = (text: string) => (/^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
 
 const isRealDate = (date: string) => {
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -288,14 +296,17 @@ export function finishDraft(
       continue;
     }
     const load = loadOf(exerciseId);
-    for (const [index, row] of rows.entries()) {
+    let workNumber = 0;
+    for (const row of rows) {
+      // Numbered as on the screen, where warm-ups show a W.
+      const label = row.setType === 'Warm-up' ? 'This warm-up' : `Set ${++workNumber}`;
       if (isBlank(row)) continue;
       const required = requiredFields(row, load);
       const values: Partial<Record<NumberField, number>> = {};
       for (const field of NUMBER_FIELDS) {
         if (!row[field].trim()) {
           if (required.includes(field)) {
-            const message = `Set ${index + 1} has ${LIMITS[field].missing}. Fill it in or delete the set.`;
+            const message = `${label} has ${LIMITS[field].missing}. Fill it in or delete the set.`;
             issues.push({ exerciseKey: key, setId: row.id, field, message });
           }
           continue;

@@ -26,7 +26,15 @@ export const watchWorkouts = (
 // An unfinished workout stays on this device, through tab switches and reloads, until it is saved.
 const draftKey = (uid: string) => `fitapp_draft_v1_${uid}`;
 
-export const keepDraft = (uid: string, draft: Draft) => localStorage.setItem(draftKey(uid), JSON.stringify(draft));
+/** False when the browser refuses to store it, for example in a private window. */
+export function keepDraft(uid: string, draft: Draft): boolean {
+  try {
+    localStorage.setItem(draftKey(uid), JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function loadDraft(uid: string): Draft | null {
   try {
@@ -37,10 +45,10 @@ export function loadDraft(uid: string): Draft | null {
   }
 }
 
-export const clearDraft = (uid: string) => localStorage.removeItem(draftKey(uid));
-
-/** The device copy is only removed once the server has confirmed the save. */
-export async function saveAndClearDraft(db: Firestore, uid: string, workout: Workout) {
-  await saveWorkout(db, uid, workout);
-  if (loadDraft(uid)?.id === workout.id) clearDraft(uid);
+export function clearDraft(uid: string) {
+  try {
+    localStorage.removeItem(draftKey(uid));
+  } catch {
+    // Nothing could be stored, so there is nothing to remove.
+  }
 }

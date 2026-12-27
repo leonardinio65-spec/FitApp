@@ -1,0 +1,3 @@
+@import "../src/index.css";
+/* The styles are searched for from this folder, so point them to the screens. */
+@source "../src";

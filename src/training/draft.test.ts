@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addExercise, addSet, addShortcut, editWorkout, finishDraft, lastSetsOf, moveExercise, parseSetsShortcut, removeExercise, removeSet,
+  addExercise, addSet, applyShortcut, editWorkout, finishDraft, lastSetsOf, moveExercise, parseSetsShortcut, removeExercise, removeSet,
   repeatWorkout, startEmpty, startFromPlan, undoRemove, updateSet,
 } from './draft';
 import { getLibraryExercise } from './exerciseLibrary';
@@ -97,13 +97,15 @@ describe('editing', () => {
   });
 });
 
-it('replaces only empty rows with quick entry, and moves exercises', () => {
+it('replaces work sets with quick entry, keeps warm-ups, can be undone, and moves exercises', () => {
   let draft = addExercise(startEmpty('Test', today), 'squat', []);
   const { key } = draft.exercises[0];
-  draft = addShortcut(draft, key, '2x5x80', 'total')!;
-  draft = addShortcut(addSet(draft, key), key, '1x3x90', 'total')!;
-  expect(draft.exercises[0].sets.map(s => [s.reps, s.weight])).toEqual([['5', '80'], ['5', '80'], ['5', '80'], ['3', '90']]);
-  expect(addShortcut(draft, key, 'three', 'total')).toBeNull();
+  draft = updateSet(draft, key, draft.exercises[0].sets[0].id, { setType: 'Warm-up', weight: '40', reps: '8' });
+  draft = applyShortcut(draft, key, '2x5x80', 'total')!.draft;
+  const second = applyShortcut(draft, key, '1x3x90', 'total')!;
+  expect(second.draft.exercises[0].sets.map(s => [s.reps, s.weight])).toEqual([['8', '40'], ['3', '90']]);
+  expect(undoRemove(second.draft, second.removed)).toEqual(draft);
+  expect(applyShortcut(draft, key, 'three', 'total')).toBeNull();
 
   draft = addExercise(draft, 'dip', []);
   const order = (d: typeof draft) => d.exercises.map(e => e.exerciseId);
