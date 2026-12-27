@@ -6,7 +6,7 @@ import { convertOldData } from '../src/training/convertOldData';
 import { buildCatalog } from '../src/training/catalog';
 import { BLANK_GOAL, changeMeasure, finishGoal, GoalForm } from '../src/training/goalForm';
 import {
-  deleteGoal, deletePlan, deleteWeight, importData, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
+  deleteAllData, deleteGoal, deletePlan, deleteWeight, importData, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
   watchExercises, watchGoals, watchPlans, watchProfile, watchWeights,
 } from '../src/training/storage';
 import { CustomExercise, Goal, Plan, Profile, Workout } from '../src/training/workout';
@@ -183,6 +183,26 @@ it('saves, changes and deletes goals, the oldest first', async () => {
   await assertSucceeds(deleteGoal(ann, 'ann', goals[1].id));
   expect((await saved()).map(g => [g.type, !!g.finishedDate])).toEqual([['reps', true], ['body-weight', false], ['weekly-km', false], ['run-time', false]]);
   await assertFails(saveGoal(as('bob', 'bob@example.com'), 'ann', goals[0]));
+});
+
+it('deletes everything of one person and nothing of another', async () => {
+  const people = { ann: as('ann', 'ann@example.com'), bob: as('bob', 'bob@example.com') };
+  const names = ['workouts', 'plans', 'exercises', 'goals', 'weights'];
+  for (const [uid, db] of Object.entries(people)) {
+    await loadProfile(db, uid, uid);
+    for (let i = 0; i < 60; i++) await saveWorkout(db, uid, { ...workout, id: `w${i}` });
+    await savePlan(db, uid, { id: 'p', name: 'Legs', items: [] });
+    await saveExercise(db, uid, { id: 'c', name: 'Sled', group: 'Legs', load: 'total', main: ['Quads'], helpers: [] });
+    await saveGoal(db, uid, { id: 'g', type: 'weekly-km', createdAt: 1, startDate: '2026-12-27', start: 0, target: 20 });
+    await saveWeight(db, uid, { day: '2026-12-27', kg: 68 });
+  }
+  const counts = (uid: 'ann' | 'bob') => Promise.all(names.map(async n => (await getDocs(collection(people[uid], `users/${uid}/${n}`))).size));
+  await assertFails(deleteAllData(people.bob, 'ann'));
+  await deleteAllData(people.ann, 'ann');
+  expect(await counts('ann')).toEqual([0, 0, 0, 0, 0]);
+  expect(await counts('bob')).toEqual([60, 1, 1, 1, 1]);
+  expect((await getDoc(doc(people.ann, 'users/ann'))).exists()).toBe(false);
+  expect((await getDoc(doc(people.bob, 'users/bob'))).exists()).toBe(true);
 });
 
 it('keeps one weight per day and can move it to another day', async () => {

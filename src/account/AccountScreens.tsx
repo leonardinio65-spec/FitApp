@@ -2,8 +2,8 @@ import '@fontsource-variable/archivo/index.css';
 import { ReactNode, useState } from 'react';
 import { Button } from '../log/ui';
 
-const Page = ({ children, footer }: { children: ReactNode; footer: ReactNode }) => (
-  <div className="flex h-dvh flex-col bg-app font-app leading-[1.35] text-ink scheme-dark">
+export const Page = ({ children, footer }: { children: ReactNode; footer: ReactNode }) => (
+  <div className="flex h-dvh flex-col bg-app font-app leading-[1.35] text-ink scheme-dark [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-main">
     <main className="mx-auto flex min-h-0 w-full max-w-[30rem] flex-1 flex-col gap-[1.375rem] overflow-y-auto px-4 py-6">{children}</main>
     <footer className="mx-auto flex w-full max-w-[30rem] flex-col gap-2.5 px-4 pt-2.5 pb-5">{footer}</footer>
   </div>

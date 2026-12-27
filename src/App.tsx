@@ -1,11 +1,13 @@
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GuestScreen, LoadFailedScreen, LoadingScreen, SignInScreen } from './account/AccountScreens';
+import { SetupScreen } from './account/SetupScreen';
 import { MainScreen } from './app/MainScreen';
-import { AppActions, AppData } from './app/types';
-import { auth, db, logOut, signInWithGoogle } from './firebase';
+import { AccountActions, AppActions, AppData } from './app/types';
+import { auth, confirmSignIn, db, deleteSignIn, logOut, signInWithGoogle } from './firebase';
+import { needsSetup } from './training/setup';
 import {
-  deleteGoal, deletePlan, deleteWeight, deleteWorkout, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
+  clearDraft, clearSetup, deleteAllData, deleteGoal, deletePlan, deleteWeight, deleteWorkout, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
   watchExercises, watchGoals, watchPlans, watchProfile, watchWeights, watchWorkouts,
 } from './training/storage';
 
@@ -27,6 +29,8 @@ function Account({ user }: { user: User }) {
   const [guest, setGuest] = useState<boolean>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** While everything is being deleted, an emptied account must not look like a new one. */
+  const [leaving, setLeaving] = useState(false);
   const [data, setData] = useState<Partial<AppData>>({});
 
   const checkGuest = useCallback(async () => {
@@ -72,6 +76,20 @@ function Account({ user }: { user: User }) {
     updateProfile: change => updateProfile(db, uid, change),
   }), [uid]);
 
+  const account = useMemo((): AccountActions => ({
+    email: user.email ?? '',
+    logOut,
+    deleteAccount: async () => {
+      if (!(await confirmSignIn())) return false;
+      setLeaving(true);
+      await deleteAllData(db, uid);
+      clearDraft(uid);
+      clearSetup(uid);
+      await deleteSignIn();
+      return true;
+    },
+  }), [user, uid]);
+
   const { workouts, plans, exercises, weights, goals, profile } = data;
   const loaded = !!workouts && !!plans && !!exercises && !!weights && !!goals && !!profile;
   const ready = guest === false || loaded;
@@ -83,7 +101,8 @@ function Account({ user }: { user: User }) {
 
   if (guest === false) return <GuestScreen email={user.email ?? ''} onCheck={checkGuest} onLogOut={logOut} />;
   // Once everything is loaded, a lost connection must not take the workout being typed off the screen.
-  if (loaded) return <MainScreen uid={uid} data={{ workouts, plans, exercises, weights, goals, profile }} actions={actions} onLogOut={logOut} />;
+  if (loaded && !leaving && needsSetup(profile, workouts)) return <SetupScreen uid={uid} profile={profile} actions={actions} onLogOut={logOut} />;
+  if (loaded) return <MainScreen uid={uid} data={{ workouts, plans, exercises, weights, goals, profile }} actions={actions} account={account} />;
   if (failed) return <LoadFailedScreen onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} onLogOut={logOut} />;
   return <LoadingScreen />;
 }

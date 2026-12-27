@@ -8,6 +8,7 @@ const PATHS = {
   closed: 'M6 9l6 6 6-6',
   up: 'M12 20V4M5 11l7-7 7 7',
   down: 'M12 4v16M5 13l7 7 7-7',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
   bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
