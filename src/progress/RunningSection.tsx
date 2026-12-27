@@ -4,8 +4,10 @@ import { paceTicks } from '../charts/scale';
 import { formatDay, formatMinutes, formatNumber, formatPace, formatShortDay } from '../log/format';
 import { CARD, Choice } from '../log/ui';
 import { addDays } from '../training/bodyWeight';
+import { Catalog } from '../training/catalog';
+import { weeklyKmTarget } from '../training/goals';
 import { bigStep, mondayOf, Run, runsOf } from '../training/summary';
-import { RunType } from '../training/workout';
+import { RunType, Workout } from '../training/workout';
 import type { SectionProps } from './ProgressScreen';
 
 const TYPES: RunType[] = ['Easy', 'Long', 'Interval', 'Tempo'];
@@ -14,18 +16,30 @@ const WEEKS = 12;
 const NOTE_DAYS = 14;
 const FIRST_SHOWN = 5;
 
-export function RunningSection({ data: { workouts, profile }, catalog, today, onOpenWorkout }: SectionProps) {
+/** The last 12 weeks, oldest first. */
+const weeksOf = (runs: Run[], today: string) =>
+  Array.from({ length: WEEKS }, (_, i) => addDays(mondayOf(today), -7 * (WEEKS - 1 - i)))
+    .map(monday => ({ monday, runs: runs.filter(r => mondayOf(r.workout.date) === monday) }));
+
+export function WeeklyKmCard({ workouts, catalog, today, target }: { workouts: Workout[]; catalog: Catalog; today: string; target?: number }) {
+  const runs = useMemo(() => runsOf(workouts, catalog), [workouts, catalog]);
+  const points = weeksOf(runs, today).map(w => {
+    const value = w.runs.reduce((sum, r) => sum + r.km, 0);
+    return { day: w.monday, value, text: `Week of ${formatShortDay(w.monday)}: ${value > 0 ? `${formatNumber(value)} km` : 'no runs'}` };
+  });
+  return (
+    <ChartCard title="Kilometres per week" bars target={target} points={runs.length > 0 ? points : []} unit={target ? `of ${formatNumber(target)} km` : 'km'}
+      value={points[WEEKS - 1].value} latest="This week, until Sunday" legend="Km per week" empty="No runs yet. Log one, and your weeks appear here."
+      info={{ plain: 'All kilometres you ran in a week, Monday to Sunday.', formula: 'Sum of km of all runs', source: 'A fact from your log. The target is your own choice.' }} />
+  );
+}
+
+export function RunningSection({ data: { workouts, goals, profile }, catalog, today, onOpenWorkout }: SectionProps) {
   const [type, setType] = useState<RunType>('Easy');
   const runs = useMemo(() => runsOf(workouts, catalog), [workouts, catalog]);
   const sameType = useMemo(() => runsOf(workouts, catalog, type), [workouts, catalog, type]);
 
-  const thisMonday = mondayOf(today);
-  const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(thisMonday, -7 * (WEEKS - 1 - i)))
-    .map(monday => ({ monday, runs: runs.filter(r => mondayOf(r.workout.date) === monday) }));
-  const kmPoints = weeks.map(w => {
-    const value = w.runs.reduce((sum, r) => sum + r.km, 0);
-    return { day: w.monday, value, text: `Week of ${formatShortDay(w.monday)}: ${value > 0 ? `${formatNumber(value)} km` : 'no runs'}` };
-  });
+  const weeks = weeksOf(runs, today);
   const longest = (list: Run[]) => list.reduce<Run | null>((best, r) => (!best || r.km > best.km ? r : best), null);
   const describe = (r: Run) => `${formatDay(r.workout.date, today)}: ${formatNumber(r.km)} km${r.minutes ? ` in ${formatMinutes(r.minutes)}` : ''}`;
   const longPoints = weeks.slice(0, -1).flatMap(w => {
@@ -38,16 +52,13 @@ export function RunningSection({ data: { workouts, profile }, catalog, today, on
   const before = stepRun && bigStep(stepRun, runs);
   const note = stepRun && before ? `Your run on ${formatDay(stepRun.workout.date, today)} was ${Math.round((stepRun.km / before - 1) * 100)}% longer than your longest in the 30 days before (${formatNumber(before)} km). Smaller steps give your legs more time to get used to it.` : undefined;
 
-  const target = profile.weeklyKmTarget || undefined;
   const last = sameType.at(-1);
   const name = type.toLowerCase();
 
   return (
     <div className="grid items-start gap-3.5 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-3.5">
-        <ChartCard title="Kilometres per week" bars target={target} points={runs.length > 0 ? kmPoints : []} unit={target ? `of ${formatNumber(target)} km` : 'km'}
-          value={kmPoints[WEEKS - 1].value} latest="This week, until Sunday" legend="Km per week" empty="No runs yet. Log one, and your weeks appear here."
-          info={{ plain: 'All kilometres you ran in a week, Monday to Sunday.', formula: 'Sum of km of all runs', source: 'A fact from your log. The target is your own choice.' }} />
+        <WeeklyKmCard workouts={workouts} catalog={catalog} today={today} target={weeklyKmTarget(goals, profile)} />
         {top && (
           <ChartCard title="Longest run" points={longPoints} unit="km" value={top.km} latest={formatDay(top.workout.date, today)} note={note}
             legend="Longest run of each finished week" empty="The chart starts when this week is over."

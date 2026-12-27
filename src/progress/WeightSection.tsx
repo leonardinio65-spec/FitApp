@@ -10,7 +10,7 @@ import { useSaveWeight } from './useSaveWeight';
 
 const FIRST_SHOWN = 5;
 
-export function WeightSection({ weights, today, actions }: { weights: WeightDay[]; today: string; actions: AppActions }) {
+export function WeightSection({ weights, goal, today, actions }: { weights: WeightDay[]; /** The body weight the user wants to reach. */ goal?: number; today: string; actions: AppActions }) {
   const [typed, setTyped] = useState('');
   /** Empty means today, so a form that stays open overnight doesn't keep yesterday. */
   const [chosenDay, setChosenDay] = useState('');
@@ -63,7 +63,7 @@ export function WeightSection({ weights, today, actions }: { weights: WeightDay[
         </form>
 
         <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <ChartCard title="Body weight" unit="kg, 7-day average" value={now ?? undefined} average={averages}
+          <ChartCard title="Body weight" unit="kg, 7-day average" target={goal} targetText={goal && `Goal ${formatNumber(goal)} kg`} value={now ?? undefined} average={averages}
             latest={change === 0 ? '' : `${formatNumber(Math.abs(change))} kg ${change < 0 ? 'less' : 'more'} than 4 weeks ago`}
             points={weights.map(w => ({ day: w.day, value: w.kg, text: `${formatDay(w.day, today)}: ${formatNumber(w.kg)} kg` }))}
             single="First entry. The average line starts with your next days." empty="No weight yet. Enter the first one, best in the morning."

@@ -19,7 +19,7 @@ const pageOf = (id: string): Route => ({ tab: 'Exercises', view: 'one', id });
 
 export const OwnMark = () => <span className="rounded-lg border-[1.5px] border-line px-2 text-[0.8125rem] font-semibold text-dim">My own</span>;
 
-export function ExercisesScreen({ active, route, go, back, workouts, exercises, hidden, catalog, today, actions }: {
+export function ExercisesScreen({ active, route, go, back, workouts, exercises, hidden, catalog, today, actions, onSetGoal }: {
   active: boolean;
   route: Route;
   go: (route: Route) => void;
@@ -31,6 +31,7 @@ export function ExercisesScreen({ active, route, go, back, workouts, exercises, 
   catalog: Catalog;
   today: string;
   actions: AppActions;
+  onSetGoal: (exerciseId: string) => void;
 }) {
   const [form, setForm] = useState<{ values: ExerciseFormValues; before: ExerciseFormValues } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -89,7 +90,7 @@ export function ExercisesScreen({ active, route, go, back, workouts, exercises, 
           onBack={() => { if (!changed) setForm(null); back(editing.values.id ? pageOf(editing.values.id) : LIST); }} />
       ) : exercise ? (
         <ExercisePage key={exercise.id} exercise={exercise} isOwn={!!own(exercise.id)} isHidden={catalog.isHidden(exercise.id)} workouts={workouts} today={today}
-          onBack={() => back(LIST)} onEdit={() => openForm(own(exercise.id))} onHide={away => setHidden(exercise.id, away)}
+          onBack={() => back(LIST)} onEdit={() => openForm(own(exercise.id))} onSetGoal={() => onSetGoal(exercise.id)} onHide={away => setHidden(exercise.id, away)}
           onOpenWorkout={id => go({ tab: 'History', view: 'one', id })} />
       ) : (
         <ExerciseList workouts={workouts} catalog={catalog} today={today} isOwn={id => !!own(id)} onOpen={id => go(pageOf(id))} onNew={() => (changed ? go(FORM) : openForm())} />

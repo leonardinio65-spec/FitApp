@@ -1,5 +1,6 @@
 import { FormEvent, ReactNode, useMemo, useState } from 'react';
 import { AppActions, AppData } from '../app/types';
+import { GoalNumbers, summaryOf } from '../goals/GoalParts';
 import { describeRecord, formatDay, formatNumber } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { Button, CARD, FIELD, Icon, PAGE, TITLE, Toast, WIDE } from '../log/ui';
@@ -7,10 +8,11 @@ import { useSaveWeight } from '../progress/useSaveWeight';
 import { averageOn } from '../training/bodyWeight';
 import { Catalog } from '../training/catalog';
 import { Muscle } from '../training/exerciseLibrary';
+import { activeGoals, weeklyKmTarget } from '../training/goals';
 import { newRecords } from '../training/records';
 import { mondayOf, summariseWeek } from '../training/summary';
 
-export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, onWeight, onOpenExercise }: {
+export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, onWeight, onOpenExercise, onGoal, onNewGoal }: {
   data: AppData;
   catalog: Catalog;
   today: string;
@@ -20,8 +22,12 @@ export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, o
   onLog: () => void;
   onWeight: () => void;
   onOpenExercise: (id: string) => void;
+  onGoal: (id: string) => void;
+  onNewGoal: () => void;
 }) {
-  const { workouts, weights, profile } = data;
+  const { workouts, weights, goals, profile } = data;
+  const [goal] = activeGoals(goals);
+  const goalSummary = useMemo(() => goal && summaryOf(goal, { workouts, weights, catalog }, today), [goal, workouts, weights, catalog, today]);
   const [message, setMessage] = useMessage();
   const isNew = workouts.length === 0 && !unfinished;
   const record = useMemo(() => {
@@ -53,6 +59,15 @@ export function HomeScreen({ data, catalog, today, unfinished, actions, onLog, o
         <div className="grid items-start gap-3.5 lg:grid-cols-2">
           <WeightToday weights={weights} today={today} actions={actions} onMessage={setMessage} onOpen={onWeight} />
           {!isNew && <ThisWeek data={data} catalog={catalog} today={today} />}
+          {goal ? (
+            <LinkCard title={goalSummary.title} onOpen={() => onGoal(goal.id)}><GoalNumbers summary={goalSummary} /></LinkCard>
+          ) : !isNew && (
+            <section className={CARD}>
+              <h2 className="text-lg font-bold">No goal yet</h2>
+              <p className="text-dim">A goal shows how much is left and if you are on the way, such as 30 pull-ups in 12 weeks.</p>
+              <Button look="outline" onClick={onNewGoal}>Set a goal</Button>
+            </section>
+          )}
           {record && (
             <LinkCard title="Latest record" onOpen={() => onOpenExercise(record.exerciseId)}>
               <p className="text-xl font-bold">{catalog.nameOf(record.exerciseId)}, {describeRecord(record).now}</p>
@@ -107,9 +122,10 @@ function WeightToday({ weights, today, actions, onMessage, onOpen }: Pick<AppDat
   );
 }
 
-function ThisWeek({ data: { workouts, profile }, catalog, today }: { data: AppData; catalog: Catalog; today: string }) {
+function ThisWeek({ data: { workouts, goals, profile }, catalog, today }: { data: AppData; catalog: Catalog; today: string }) {
   const { days, workSets, km, muscles } = useMemo(() => summariseWeek(workouts, catalog, mondayOf(today)), [workouts, catalog, today]);
   const targets = Object.entries(profile.muscleTargets ?? {}).filter(([, n]) => n > 0) as [Muscle, number][];
+  const kmTarget = weeklyKmTarget(goals, profile);
   const reached = targets.filter(([m, n]) => (muscles[m] ?? 0) >= n).length;
   const row = (label: string, value: string, of = '', share?: number) => (
     <div className="flex min-h-8 items-center gap-4">
@@ -128,7 +144,7 @@ function ThisWeek({ data: { workouts, profile }, catalog, today }: { data: AppDa
         {row('Training days', String(days))}
         {row('Work sets', String(workSets))}
         {targets.length > 0 && row('Muscle targets', String(reached), ` of ${targets.length}`, reached / targets.length)}
-        {profile.weeklyKmTarget ? row('Running', formatNumber(km), ` of ${formatNumber(profile.weeklyKmTarget)} km`, km / profile.weeklyKmTarget)
+        {kmTarget ? row('Running', formatNumber(km), ` of ${formatNumber(kmTarget)} km`, km / kmTarget)
           : km > 0 && row('Running', formatNumber(km), ' km')}
       </dl>
       {days === 0 && <p className="text-[0.9375rem] text-dim">No training yet this week. Rest is part of training too.</p>}

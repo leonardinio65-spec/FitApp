@@ -63,13 +63,14 @@ export function StrengthCharts({ days, load, today }: { days: ExerciseDay[]; loa
 
 const FIRST_DAYS = 5;
 
-export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBack, onEdit, onHide, onOpenWorkout }: {
+export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBack, onSetGoal, onEdit, onHide, onOpenWorkout }: {
   exercise: CatalogExercise;
   isOwn: boolean;
   isHidden: boolean;
   workouts: Workout[];
   today: string;
   onBack: () => void;
+  onSetGoal: () => void;
   onEdit: () => void;
   onHide: (away: boolean) => void;
   onOpenWorkout: (id: string) => void;
@@ -142,6 +143,7 @@ export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBac
           </div>
         )}
       </div>
+      {!isHidden && !['time', 'assisted', 'run'].includes(load) && <Button look="outline" className="flex-none" onClick={onSetGoal}>Set goal</Button>}
       {isOwn && <Button look="outline" className="flex-none" onClick={onEdit}>Edit exercise</Button>}
       {!isHidden && <Button look="outline" className="flex-none" onClick={() => onHide(true)}>Hide exercise</Button>}
     </main>

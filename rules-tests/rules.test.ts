@@ -3,9 +3,11 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnviro
 import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
+import { buildCatalog } from '../src/training/catalog';
+import { BLANK_GOAL, changeMeasure, finishGoal, GoalForm } from '../src/training/goalForm';
 import {
-  deletePlan, deleteWeight, importData, isGuest, loadProfile, saveExercise, savePlan, saveWeight, saveWorkout, updateProfile,
-  watchExercises, watchPlans, watchProfile, watchWeights,
+  deleteGoal, deletePlan, deleteWeight, importData, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
+  watchExercises, watchGoals, watchPlans, watchProfile, watchWeights,
 } from '../src/training/storage';
 import { CustomExercise, Goal, Plan, Profile, Workout } from '../src/training/workout';
 
@@ -166,6 +168,21 @@ it('saves plans, own exercises and settings, each only for their owner', async (
   await assertFails(saveExercise(bob, 'ann', exercise));
   await assertFails(updateProfile(bob, 'ann', { hiddenExercises: [] }));
   await assertSucceeds(deletePlan(ann, 'ann', 'p'));
+});
+
+it('saves, changes and deletes goals, the oldest first', async () => {
+  const ann = as('ann', 'ann@example.com');
+  const source = { workouts: [], weights: [], catalog: buildCatalog() };
+  const make = (change: Partial<GoalForm>) => finishGoal({ ...changeMeasure(BLANK_GOAL, change, source), start: '40', target: '30', endDate: '2027-03-21', ...change }, [], '2026-12-27').goal!;
+  const forms: Partial<GoalForm>[] = [{ type: 'reps', start: '0' }, { type: 'weight', start: '20' }, { type: 'body-weight' }, { type: 'weekly-km' }, { type: 'run-time' }];
+  const goals = forms.map((f, i) => ({ ...make(f), createdAt: i }));
+  for (const goal of [...goals].reverse()) await assertSucceeds(saveGoal(ann, 'ann', goal));
+  const saved = () => first<Goal[]>((ok, no) => watchGoals(ann, 'ann', ok, no));
+  expect(await saved()).toEqual(goals);
+  await assertSucceeds(saveGoal(ann, 'ann', { ...goals[0], finishedDate: '2026-12-27' }));
+  await assertSucceeds(deleteGoal(ann, 'ann', goals[1].id));
+  expect((await saved()).map(g => [g.type, !!g.finishedDate])).toEqual([['reps', true], ['body-weight', false], ['weekly-km', false], ['run-time', false]]);
+  await assertFails(saveGoal(as('bob', 'bob@example.com'), 'ann', goals[0]));
 });
 
 it('keeps one weight per day and can move it to another day', async () => {

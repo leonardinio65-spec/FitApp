@@ -36,9 +36,16 @@ function useWidth() {
   return [ref, width] as const;
 }
 
+/** A straight line from one day to another, behind the results. */
+export interface ChartLine { from: DayValue; to: DayValue; text: string; estimate?: boolean }
+
 interface Drawing {
+  /** The chart is as wide as the longest of these and the points. */
+  lines?: ChartLine[];
   /** Drawn as a line through single dots. The points themselves are then not connected. */
   average?: DayValue[];
+  /** Many points close together: small dots without a line between them. */
+  dots?: boolean;
   /** Estimates look different: dashed, blue and labelled. */
   estimate?: boolean;
   /** One bar per point, from zero. Meant for weeks, so the points must be evenly spaced. */
@@ -47,19 +54,22 @@ interface Drawing {
   lowIsHigh?: boolean;
   /** A dotted line across the chart. */
   target?: number;
+  targetText?: string;
   /** How values are written, such as minutes as "6:05". */
   format?: (value: number) => string;
   ticks?: (low: number, high: number) => number[];
 }
 
-function Chart({ points, average, estimate = false, bars = false, lowIsHigh = false, target, format = String, ticks: makeTicks = ticksFor, label, chosen, onChoose }: Drawing & {
+function Chart({ points, lines = [], average, dots = false, estimate = false, bars = false, lowIsHigh = false, target, format = String, ticks: makeTicks = ticksFor, label, chosen, onChoose }: Drawing & {
   points: ChartPoint[]; label: string; chosen: number | null; onChoose: (index: number) => void;
 }) {
   const [ref, width] = useWidth();
   const right = width - 42;
-  const values = [...points.map(p => p.value), ...(target ? [target] : []), ...(bars ? [0] : [])];
+  const ends = lines.flatMap(l => [l.from, l.to]);
+  const values = [...points.map(p => p.value), ...ends.map(p => p.value), ...(target ? [target] : []), ...(bars ? [0] : [])];
   const ticks = makeTicks(Math.min(...values), Math.max(...values));
-  const [first, last] = [dayNumber(points[0].day), dayNumber(points[points.length - 1].day)];
+  const days = [...points, ...ends].map(p => dayNumber(p.day));
+  const [first, last] = [Math.min(...days), Math.max(...days)];
   const x = (day: number) => 14 + ((day - first) / Math.max(1, last - first)) * (right - 22);
   const y = (value: number) => {
     const share = (value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0]);
@@ -91,13 +101,17 @@ function Chart({ points, average, estimate = false, bars = false, lowIsHigh = fa
           </g>
         ))}
         {dates.map((d, i) => <text key={d} x={x(d)} y={HEIGHT - 4} textAnchor={anchorOf(i)} className="fill-dim text-[12px]">{shortDay(d)}</text>)}
+        {lines.map(l => (
+          <path key={l.text} d={`M${x(dayNumber(l.from.day))} ${y(l.from.value)}L${x(dayNumber(l.to.day))} ${y(l.to.value)}`} strokeWidth="2" strokeLinecap="round"
+            className={l.estimate ? 'stroke-second' : 'stroke-ink'} strokeDasharray={l.estimate ? '7 6' : '1 5'} />
+        ))}
         {bars ? places.map((p, i) => points[i].value > 0 && (
           <path key={i} d={`M${p.x - barWidth / 2} ${BOTTOM}V${Math.min(BOTTOM, p.y + 4)}q0 -4 4 -4h${barWidth - 8}q4 0 4 4V${BOTTOM}z`} fill={colour} opacity={chosen === null || chosen === i ? 1 : 0.5} />
         )) : (
           <>
-            {!average && <path d={places.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')} fill="none" stroke={colour} strokeWidth="2.5" strokeDasharray={estimate ? '4 5' : undefined} />}
+            {!average && !dots && <path d={places.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')} fill="none" stroke={colour} strokeWidth="2.5" strokeDasharray={estimate ? '4 5' : undefined} />}
             {places.map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r={i === chosen ? 7 : average ? 2.5 : 4} strokeWidth={average && i !== chosen ? 0 : 2} fill={estimate ? 'var(--color-card)' : colour}
+              <circle key={i} cx={p.x} cy={p.y} r={i === chosen ? 7 : average || dots ? 2.5 : 4} strokeWidth={(average || dots) && i !== chosen ? 0 : 2} fill={estimate ? 'var(--color-card)' : colour}
                 stroke={i === chosen ? 'var(--color-ink)' : estimate ? colour : 'var(--color-card)'} />
             ))}
           </>
@@ -152,16 +166,17 @@ export function ChartCard({ title, points, value, single = 'One result so far. T
   value?: number;
   /** Shown under a chart with one point. */
   single?: string;
-  unit: string;
+  /** Without a unit, the card has no big number. */
+  unit?: string;
   prefix?: string;
-  latest: string;
+  latest?: string;
   empty: string;
   info: Info;
   note?: string;
   /** What the points are, when the title doesn't say it. */
   legend?: string;
 }) {
-  const { average, estimate, bars, target, format = formatNumber } = drawing;
+  const { average, estimate, bars, lines = [], target, targetText = 'Your target', format = formatNumber } = drawing;
   const [listOpen, setListOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const picked = chosen === null ? undefined : points[chosen];
@@ -170,7 +185,7 @@ export function ChartCard({ title, points, value, single = 'One result so far. T
   return (
     <section className={CARD}>
       <CardHead title={title} tag={estimate ? 'Estimate' : undefined} info={info} />
-      {big !== undefined && (
+      {unit && big !== undefined && (
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-[1.75rem] leading-tight font-extrabold">{prefix}{format(big)}</span>
           <span className="font-bold">{unit}</span>
@@ -185,11 +200,12 @@ export function ChartCard({ title, points, value, single = 'One result so far. T
           <p aria-live="polite" className="text-[0.9375rem] font-semibold">
             {picked?.text ?? (points.length > 1 ? `Tap a ${bars ? 'bar' : 'point'} to see its date and value.` : single)}
           </p>
-          {(average || legend || target) && (
+          {(average || legend || target || lines.length > 0) && (
             <p className="flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
               {average && <><Legend mark="size-2.5 rounded-full bg-second">Single days</Legend><Legend mark="h-[3px] w-5 bg-main">7-day average</Legend></>}
               {legend && <Legend mark="h-[3px] w-5 bg-main">{legend}</Legend>}
-              {target && <Legend mark="w-5 border-t-2 border-dotted border-ink">Your target</Legend>}
+              {target && <Legend mark="w-5 border-t-2 border-dotted border-ink">{targetText}</Legend>}
+              {lines.map(l => <Legend key={l.text} mark={`w-5 border-t-2 ${l.estimate ? 'border-dashed border-second' : 'border-dotted border-ink'}`}>{l.text}</Legend>)}
             </p>
           )}
           {points.length > 1 && (
