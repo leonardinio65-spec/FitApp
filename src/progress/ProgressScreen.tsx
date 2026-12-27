@@ -13,12 +13,13 @@ import { BLANK_GOAL, changeMeasure, editGoal, GoalForm, goalFormIn } from '../tr
 import { activeGoals, GoalSource } from '../training/goals';
 import { confirmed } from '../training/storage';
 import { Goal } from '../training/workout';
+import { LoadSection } from './LoadSection';
 import { MusclesSection } from './MusclesSection';
 import { RunningSection } from './RunningSection';
 import { StrengthSection } from './StrengthSection';
 import { WeightSection } from './WeightSection';
 
-const SECTIONS = { muscles: 'Muscles', strength: 'Strength', weight: 'Weight', running: 'Running', goals: 'Goals' };
+const SECTIONS = { muscles: 'Muscles', strength: 'Strength', weight: 'Weight', running: 'Running', load: 'Load', goals: 'Goals' };
 type Section = keyof typeof SECTIONS;
 
 export interface SectionProps {
@@ -138,9 +139,9 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
       )}
       <main ref={page} className={inForm || goal ? 'hidden' : `${PAGE} ${WIDE} gap-[1.125rem] pt-7 pb-6`}>
         <h1 className={TITLE}>Progress</h1>
-        <div role="group" aria-label="Section" className="grid flex-none grid-cols-[repeat(5,auto)] gap-1.5">
+        <div role="group" aria-label="Section" className="grid flex-none grid-cols-3 gap-1.5 sm:grid-cols-6">
           {(Object.keys(SECTIONS) as Section[]).map(name => (
-            <Choice key={name} on={name === section} className="rounded-xl px-0.5 text-[0.875rem] max-[22rem]:text-[0.8125rem] sm:text-[0.9375rem]" onClick={() => go({ tab: 'Progress', view: name })}>{SECTIONS[name]}</Choice>
+            <Choice key={name} on={name === section} className="rounded-xl text-[0.9375rem]" onClick={() => go({ tab: 'Progress', view: name })}>{SECTIONS[name]}</Choice>
           ))}
         </div>
         <div className={pane('muscles')}><MusclesSection {...props} /></div>
@@ -149,6 +150,7 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
           <WeightSection key={unit} weights={weights} goal={activeGoals(goals).find(g => g.type === 'body-weight')?.target} today={today} actions={actions} />
         </div>
         <div className={pane('running')}><RunningSection {...props} /></div>
+        <div className={pane('load')}><LoadSection {...props} /></div>
         <div className={pane('goals')}>
           <GoalsSection goals={goals} source={source} today={today} onOpen={id => go(pageOf(id))} onNew={() => (changed ? go(FORM) : newGoal())} />
         </div>

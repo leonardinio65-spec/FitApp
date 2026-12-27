@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7',
@@ -46,26 +46,34 @@ export function Toast({ text, onUndo }: { text: string; onUndo?: () => void }) {
   );
 }
 
-export function AskDialog({ title, text, yes, no = 'Cancel', look = 'danger', onYes, onNo }: {
-  title: string; text: string; yes: string; no?: string;
-  /** Red for deleting and discarding. */
-  look?: 'danger' | 'outline';
-  onYes: () => void; onNo: () => void;
-}) {
+/** A question or a small task on top of the screen. The Escape key closes it too. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} aria-labelledby="ask-title" onCancel={e => { e.preventDefault(); onNo(); }}
+    <dialog ref={ref} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose(); }}
       className="m-auto w-[calc(100%-2rem)] max-w-[23.75rem] rounded-[1.25rem] bg-card p-[1.125rem] font-app text-ink backdrop:bg-black/65">
       <div className="flex flex-col gap-2.5">
-        <h2 id="ask-title" className="text-[1.375rem] font-extrabold">{title}</h2>
-        <p className="mb-2.5 text-dim">{text}</p>
-        <button type="button" onClick={onNo} className="min-h-14 rounded-2xl bg-ink font-extrabold text-app">{no}</button>
-        <Button look={look} onClick={onYes}>{yes}</Button>
+        <h2 id={id} className="text-[1.375rem] leading-tight font-extrabold wrap-anywhere">{title}</h2>
+        {children}
       </div>
     </dialog>
   );
 }
+
+export const AskDialog = ({ title, text, yes, no = 'Cancel', look = 'danger', onYes, onNo }: {
+  title: string; text: string; yes: string; no?: string;
+  /** Red for deleting and discarding. */
+  look?: 'danger' | 'outline';
+  onYes: () => void; onNo: () => void;
+}) => (
+  <Dialog title={title} onClose={onNo}>
+    <p className="mb-2.5 text-dim">{text}</p>
+    <button type="button" onClick={onNo} className="min-h-14 rounded-2xl bg-ink font-extrabold text-app">{no}</button>
+    <Button look={look} onClick={onYes}>{yes}</Button>
+  </Dialog>
+);
 
 /** Filled when chosen, for days, run types and filters. */
 export const Choice = ({ on, className = '', ...rest }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (

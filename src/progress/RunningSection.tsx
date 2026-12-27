@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ChartCard } from '../charts/ChartCard';
+import { CardHead, ChartCard } from '../charts/ChartCard';
 import { paceTicks } from '../charts/scale';
 import { formatDay, formatMinutes, formatNumber, formatPace, formatShortDay } from '../log/format';
 import { CARD, Choice } from '../log/ui';
 import { addDays } from '../training/bodyWeight';
 import { Catalog } from '../training/catalog';
 import { weeklyKmTarget } from '../training/goals';
+import { RaceTime, raceTimes, RECENT_DAYS, SHORTEST_KM } from '../training/raceTimes';
 import { bigStep, mondayOf, Run, runsOf } from '../training/summary';
 import { RunType, Workout } from '../training/workout';
 import type { SectionProps } from './ProgressScreen';
@@ -39,6 +40,8 @@ export function RunningSection({ data: { workouts, goals, profile }, catalog, to
   const runs = useMemo(() => runsOf(workouts, catalog), [workouts, catalog]);
   const sameType = useMemo(() => runsOf(workouts, catalog, type), [workouts, catalog, type]);
 
+  const times = useMemo(() => raceTimes(workouts, catalog, today), [workouts, catalog, today]);
+
   const weeks = weeksOf(runs, today);
   const longest = (list: Run[]) => list.reduce<Run | null>((best, r) => (!best || r.km > best.km ? r : best), null);
   const describe = (r: Run) => `${formatDay(r.workout.date, today)}: ${formatNumber(r.km)} km${r.minutes ? ` in ${formatMinutes(r.minutes)}` : ''}`;
@@ -69,6 +72,7 @@ export function RunningSection({ data: { workouts, goals, profile }, catalog, to
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-3.5">
+        {runs.length > 0 && <RaceTimesCard times={times} today={today} />}
         <h2 className="text-lg font-bold">Pace by type of run</h2>
         <div role="group" aria-label="Type of run" className="grid grid-cols-4 gap-1.5">
           {TYPES.map(t => <Choice key={t} on={t === type} className="rounded-xl text-[0.9375rem]" onClick={() => setType(t)}>{t}</Choice>)}
@@ -90,5 +94,37 @@ export function RunningSection({ data: { workouts, goals, profile }, catalog, to
         )}
       </div>
     </div>
+  );
+}
+
+/** Hours only when needed: "28:40" or "2:11:05". */
+function formatTime(minutes: number) {
+  const seconds = Math.round(minutes * 60);
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return (parts[0] > 0 ? parts : parts.slice(1)).map((n, i) => (i === 0 ? String(n) : String(n).padStart(2, '0'))).join(':');
+}
+
+function RaceTimesCard({ times, today }: { times: RaceTime[]; today: string }) {
+  const from = times.find(t => t.estimate)?.estimate?.from;
+  return (
+    <section className={CARD}>
+      <CardHead title="Best times" info={{
+        plain: 'Your best is a real run of that distance, at most 5% longer. The estimate says what your recent runs suggest for one hard run.',
+        formula: 'Estimate: time × (distance ÷ your run) to the power of 1.06',
+        source: `Riegel’s formula, from the run of the last ${RECENT_DAYS / 7} weeks that gives the fastest time. Runs under ${SHORTEST_KM} km and intervals are left out, and nothing is shown for more than about twice the distance you ran.`,
+      }} />
+      <ul>
+        {times.map(({ name, best, estimate }) => (
+          <li key={name} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2">
+            <span className="flex flex-col"><b>{name}</b><span className="text-sm text-dim">{best ? `Your best, ${formatDay(best.day, today)}` : 'Not run yet'}</span></span>
+            <span className="flex flex-col text-right">
+              {best && <b className="text-lg">{formatTime(best.minutes)}</b>}
+              {estimate && <span className="text-sm font-semibold text-second">Estimate {formatTime(estimate.minutes)}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {from && <p className="text-sm text-dim">The estimate comes from {formatNumber(from.km)} km in {formatTime(from.minutes)} on {formatDay(from.day, today)}. If that was an easy run, you can probably run faster.</p>}
+    </section>
   );
 }

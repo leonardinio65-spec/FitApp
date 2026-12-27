@@ -10,6 +10,7 @@ import { averageOn } from '../training/bodyWeight';
 import { Catalog } from '../training/catalog';
 import { Muscle } from '../training/exerciseLibrary';
 import { activeGoals, weeklyKmTarget } from '../training/goals';
+import { loadWeeks } from '../training/load';
 import { newRecords } from '../training/records';
 import { mondayOf, summariseWeek } from '../training/summary';
 
@@ -133,6 +134,7 @@ function WeightToday({ weights, today, actions, onMessage, onOpen }: Pick<AppDat
 
 function ThisWeek({ data: { workouts, goals, profile }, catalog, today }: { data: AppData; catalog: Catalog; today: string }) {
   const { days, workSets, km, muscles } = useMemo(() => summariseWeek(workouts, catalog, mondayOf(today)), [workouts, catalog, today]);
+  const [{ load }] = useMemo(() => loadWeeks(workouts, today, 1), [workouts, today]);
   const targets = Object.entries(profile.muscleTargets ?? {}).filter(([, n]) => n > 0) as [Muscle, number][];
   const kmTarget = weeklyKmTarget(goals, profile);
   const reached = targets.filter(([m, n]) => (muscles[m] ?? 0) >= n).length;
@@ -155,6 +157,7 @@ function ThisWeek({ data: { workouts, goals, profile }, catalog, today }: { data
         {targets.length > 0 && row('Muscle targets', String(reached), ` of ${targets.length}`, reached / targets.length)}
         {kmTarget ? row('Running', formatNumber(km), ` of ${formatNumber(kmTarget)} km`, km / kmTarget)
           : km > 0 && row('Running', formatNumber(km), ' km')}
+        {load > 0 && row('Training load', load.toLocaleString('en-GB'), ' points')}
       </dl>
       {days === 0 && <p className="text-[0.9375rem] text-dim">No training yet this week. Rest is part of training too.</p>}
     </section>
