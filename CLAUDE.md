@@ -45,7 +45,7 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Body weight: one entry per day (`users/{uid}/weights/{day}`), rules in `src/training/bodyWeight.ts`. Home and Progress both save through `src/progress/useSaveWeight.tsx`.
 - Goals: the numbers come from `src/training/goals.ts`, the typed form from `goalForm.ts`, the screens are in `src/goals/`. Start values are filled in from the best result. A goal that measures something new starts again today. Finished goals stay in a list. The oldest open goal is on Home.
 - The weekly km target is the open weekly goal, otherwise `profile.weeklyKmTarget` (`weeklyKmTarget` in `goals.ts`). Only one weekly goal can be open.
-- Home shows only what exists: the profile button comes with settings. Targets show once the profile has them (preview: `?targets`, `?goals`).
+- Home shows only what exists: the profile button comes with settings. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
 - Weekly numbers, muscle levels and runs come from `src/training/summary.ts`. One workout counts as one run, and pace uses only the timed sets of one run type.
 - Unfinished in logging: weights in lb.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
