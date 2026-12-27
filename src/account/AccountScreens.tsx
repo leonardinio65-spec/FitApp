@@ -1,4 +1,5 @@
 import '@fontsource-variable/archivo/index.css';
+import logo from '../assets/logo-on-dark.svg';
 import { ReactNode, useState } from 'react';
 import { Button } from '../log/ui';
 
@@ -39,7 +40,7 @@ export function SignInScreen({ onSignIn }: { onSignIn: () => Promise<unknown> })
       <Button look="main" className="flex items-center justify-center gap-3" onClick={signIn}><GoogleIcon /> Continue with Google</Button>
       <p className="text-center text-sm text-dim">This app is private. The owner adds people to the guest list.</p>
     </>}>
-      <h1 className="mt-auto text-[3.75rem] leading-none font-extrabold text-main">FitApp</h1>
+      <h1 className="mt-auto"><img src={logo} alt="FitApp" className="w-62.5" /></h1>
       <p className="text-[1.375rem] leading-[1.3] font-semibold">Log your training afterwards, and see your progress.</p>
     </Page>
   );
