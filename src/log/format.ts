@@ -87,6 +87,9 @@ export function formatDay(day: string, today: string) {
   return `${part({ weekday: 'short' })} ${d.getUTCDate()} ${part({ month: 'short' }).slice(0, 3)}${year}`;
 }
 
+/** "23 Dec" */
+export const formatShortDay = (day: string) => formatDay(day, day).slice(4);
+
 export const countWorkSets = (workout: Workout) => workout.sets.filter(s => s.setType !== 'Warm-up').length;
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

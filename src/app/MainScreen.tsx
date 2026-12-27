@@ -14,7 +14,7 @@ import { Route, Tab, useRoute } from './route';
 import { AppActions, AppData } from './types';
 
 const HOME: Route = { tab: 'Home', view: 'home' };
-const PROGRESS: Route = { tab: 'Progress', view: 'weight' };
+const PROGRESS: Route = { tab: 'Progress', view: 'muscles' };
 const START: Route = { tab: 'Log', view: 'start' };
 const TABS: { tab: Tab; root: Route; icon: string }[] = [
   { tab: 'Home', root: HOME, icon: 'M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z' },
@@ -69,10 +69,10 @@ export function MainScreen({ uid, data, actions, onLogOut }: { uid: string; data
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={pane(route.tab === 'Home')}>
           <HomeScreen data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
-            onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go(PROGRESS)} onOpenExercise={openExercise} />
+            onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise} />
         </div>
         <div className={pane(route.tab === 'Progress')}>
-          <ProgressScreen weights={data.weights} today={today} actions={actions} />
+          <ProgressScreen route={route} go={go} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
         </div>
         <div className={pane(inLog)}>
           <LogScreen ref={log} uid={uid} workouts={workouts} plans={plans} catalog={catalog} showRpe={profile.showRpe}
