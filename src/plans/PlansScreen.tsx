@@ -1,12 +1,13 @@
-import { Ref, useImperativeHandle, useState } from 'react';
+import { Ref, useEffect, useImperativeHandle, useLayoutEffect, useState } from 'react';
 import { Route } from '../app/route';
 import { AppActions, NOT_SAVED } from '../app/types';
+import { useUnit } from '../app/unit';
 import { plural } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { PickerView } from '../log/PickerView';
 import { AskDialog, BackTo, BottomBar, Button, CARD, PAGE, TITLE, Toast, WIDE } from '../log/ui';
 import { Catalog } from '../training/catalog';
-import { Draft } from '../training/draft';
+import { Draft, draftIn } from '../training/draft';
 import { addToPlan, copyPlan, editPlan, finishPlan, newPlan, planFromWorkout } from '../training/plan';
 import { confirmed } from '../training/storage';
 import { Plan, Workout } from '../training/workout';
@@ -40,6 +41,7 @@ export function PlansScreen({ ref, active, view, go, back, plans, workouts, cata
   onStart: (plan: Plan) => void;
   onNewExercise: () => void;
 }) {
+  const unit = useUnit();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [showIssues, setShowIssues] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -48,6 +50,15 @@ export function PlansScreen({ ref, active, view, go, back, plans, workouts, cata
 
   const changed = !!editing && contentOf(editing.draft) !== editing.before;
   const change = (fn: (d: Draft) => Draft) => setEditing(e => e && { ...e, draft: fn(e.draft) });
+
+  // Every plan is opened in kg, and one that is still being edited stays when the unit changes.
+  useLayoutEffect(() => {
+    if (!editing || (editing.draft.unit ?? 'kg') === unit) return;
+    const draft = draftIn(editing.draft, unit);
+    setEditing({ ...editing, draft, before: changed ? editing.before : contentOf(draft) });
+  }, [editing, changed, unit]);
+  // A removed set still has the old unit.
+  useEffect(() => setMessage(null), [unit, setMessage]);
 
   const open = (draft: Draft, isNew: boolean, before = contentOf(draft)) => {
     const old = changed ? editing : null;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppActions, NOT_SAVED } from '../app/types';
-import { formatDay, formatNumber } from '../log/format';
+import { useUnit } from '../app/unit';
+import { formatBodyWeight, formatDay } from '../log/format';
 import { Message } from '../log/hooks';
 import { AskDialog } from '../log/ui';
 import { bigJump, parseBodyWeight, WEIGHT_ERROR, WeightDay } from '../training/bodyWeight';
@@ -10,6 +11,7 @@ import { confirmed } from '../training/storage';
 export function useSaveWeight({ weights, today, actions, onMessage }: {
   weights: WeightDay[]; today: string; actions: AppActions; onMessage: (message: Message) => void;
 }) {
+  const unit = useUnit();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState<{ title: string; text: string; go: () => void } | null>(null);
@@ -17,8 +19,10 @@ export function useSaveWeight({ weights, today, actions, onMessage }: {
   /** `from` is the day being edited. When the day changes, the entry moves. */
   const save = (typed: string, day: string, onSaved: () => void, from?: string) => {
     if (saving) return;
-    const kg = parseBodyWeight(typed);
-    if (kg === null) return setError(WEIGHT_ERROR);
+    // An entry that was opened and not retyped keeps its exact weight.
+    const opened = weights.find(w => w.day === (from ?? day));
+    const kg = opened && typed === formatBodyWeight(opened.kg, unit) ? opened.kg : parseBodyWeight(typed, unit);
+    if (kg === null) return setError(WEIGHT_ERROR[unit]);
     if (!day) return setError('Choose a day');
     if (day > today) return setError('The date is in the future');
     setError('');
@@ -39,7 +43,7 @@ export function useSaveWeight({ weights, today, actions, onMessage }: {
     };
     const other = bigJump(weights.filter(w => w.day !== from), day, kg);
     if (other) {
-      setAsking({ title: `Is ${formatNumber(kg)} kg correct?`, text: `Your weight on ${formatDay(other.day, today)} was ${formatNumber(other.kg)} kg.`, go });
+      setAsking({ title: `Is ${formatBodyWeight(kg, unit)} ${unit} correct?`, text: `Your weight on ${formatDay(other.day, today)} was ${formatBodyWeight(other.kg, unit)} ${unit}.`, go });
     } else go();
   };
 

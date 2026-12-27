@@ -1,7 +1,8 @@
-import { Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useUnit } from '../app/unit';
 import { Catalog } from '../training/catalog';
 import {
-  addExercise, Draft, editWorkout, finishDraft, Issue, repeatWorkout, startEmpty, startFromPlan, undoRemove,
+  addExercise, Draft, draftIn, editWorkout, finishDraft, Issue, repeatWorkout, startEmpty, startFromPlan, undoRemove,
 } from '../training/draft';
 import { clearDraft, confirmed, keepDraft, loadDraft } from '../training/storage';
 import { Plan, Workout } from '../training/workout';
@@ -48,6 +49,7 @@ export interface LogScreenProps {
 const isWide = () => window.matchMedia('(min-width: 64rem)').matches;
 
 export function LogScreen({ ref, uid, workouts, plans, catalog, showRpe, view, go, back, onSave, onStatus, onPlans, onNewExercise }: LogScreenProps) {
+  const unit = useUnit();
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(uid));
   const [stored, setStored] = useState(true);
   const [saved, setSaved] = useState<Workout | null>(null);
@@ -69,6 +71,11 @@ export function LogScreen({ ref, uid, workouts, plans, catalog, showRpe, view, g
     if (draft) setStored(keepDraft(uid, draft));
     else clearDraft(uid);
   }, [draft, uid]);
+
+  // Every new draft starts in kg, and an unfinished one stays when the unit is changed in the settings.
+  useLayoutEffect(() => { if (draft && (draft.unit ?? 'kg') !== unit) setDraft(draftIn(draft, unit)); }, [draft, unit]);
+  // A removed set still has the old unit.
+  useEffect(() => setMessage(null), [unit, setMessage]);
 
   const result = useMemo(() => draft && finishDraft(draft, catalog.loadOf, today), [draft, catalog, today]);
   const allIssues: Issue[] = result?.issues ?? [];

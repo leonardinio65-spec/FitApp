@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useUnit } from '../app/unit';
 import { CatalogExercise } from '../training/catalog';
-import { DraftExercise, DraftSet, Issue, NumberField, parseNumber, parseSetsShortcut } from '../training/draft';
+import { DraftExercise, DraftSet, Issue, NumberField, parseSetsShortcut } from '../training/draft';
+import { parseNumber, showWeight } from '../training/units';
 import { SetType } from '../types';
 import { LoggedSet, RunType } from '../training/workout';
 import { describeSets, fieldsOf, formatPace, isChanged } from './format';
@@ -45,10 +47,11 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
   issues: Issue[];
   actions: CardActions;
 }) {
+  const unit = useUnit();
   const { sets } = exercise;
   const load = info?.load ?? (sets.some(s => s.distanceKm || s.minutes) ? 'run' : undefined);
   const isRun = load === 'run';
-  const fields = fieldsOf(load);
+  const fields = fieldsOf(load, unit);
   const [quick, setQuick] = useState<string | null>(null);
   // Never hide values that are already filled in.
   const [more, setMore] = useState(() => sets.some(s => s.calories || s.elevationM));
@@ -60,6 +63,13 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
     const index = warmUp ? seen.warm++ : seen.work++;
     return { set, number: warmUp ? seen.warm : seen.work, before: lastOfKind(warmUp)[index] };
   });
+
+  /** The first field of last time, as it is shown. */
+  const beforeA = (before: LoggedSet | undefined) => {
+    if (fields.a !== 'weight') return before?.[fields.a] as number | undefined;
+    const kg = before && load === 'added' ? before.weight ?? 0 : before?.weight;
+    return kg === undefined ? undefined : Number(showWeight(kg, unit));
+  };
 
   const columns = showRpe ? 'grid-cols-[2.75rem_1fr_1fr_1fr_2.75rem]' : 'grid-cols-[2.75rem_1fr_1fr_2.75rem]';
   const exerciseIssue = issues.find(i => !i.setId);
@@ -89,8 +99,8 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-lg leading-snug font-bold wrap-break-word">{name}</span>
           <span className="text-sm text-dim">
-            {!open ? describeSets(load, sets)
-              : lastSets.length > 0 ? `Last time: ${describeSets(load, lastSets)}` : 'First time, so nothing is filled in'}
+            {!open ? describeSets(load, sets, unit)
+              : lastSets.length > 0 ? `Last time: ${describeSets(load, lastSets, unit)}` : 'First time, so nothing is filled in'}
           </span>
         </span>
         <Icon name={open ? 'open' : 'closed'} />
@@ -115,7 +125,7 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
                     {{ Work: number, 'Warm-up': 'W', Failure: 'F' }[set.setType]}
                   </button>
                   {input(set, fields.a, `${label}, ${fields.labelA}`, {
-                    changed: isChanged(set[fields.a], fields.a === 'weight' && load === 'added' && before ? before.weight ?? 0 : before?.[fields.a] as number | undefined),
+                    changed: isChanged(set[fields.a], beforeA(before)),
                     placeholder: load === 'added' || load === 'time' ? '0' : undefined,
                   })}
                   {input(set, fields.b, `${label}, ${fields.labelB}`, { changed: !isRun && isChanged(set[fields.b], before?.[fields.b] as number | undefined) })}
@@ -186,19 +196,20 @@ function Pace({ set }: { set: DraftSet }) {
 }
 
 function QuickEntry({ text, isTime, onChange, onUse }: { text: string; isTime: boolean; onChange: (text: string) => void; onUse: () => void }) {
-  const unit = isTime ? 'seconds' : 'reps';
-  const example = isTime ? '3 x 60' : '3 x 8 x 60';
-  const read = parseSetsShortcut(text, isTime ? 'time' : 'total');
+  const unit = useUnit();
+  const amountUnit = isTime ? 'seconds' : 'reps';
+  const example = isTime ? '3 x 60' : unit === 'kg' ? '3 x 8 x 60' : '3 x 8 x 135';
+  const read = parseSetsShortcut(text, isTime ? 'time' : 'total', unit);
   const amount = read && (isTime ? read[0].seconds : read[0].reps);
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-app p-3">
-      <label className="flex flex-col gap-1.5 text-[0.9375rem] font-semibold">Sets × {unit} × kg
+      <label className="flex flex-col gap-1.5 text-[0.9375rem] font-semibold">Sets × {amountUnit} × {unit}
         <input autoFocus autoComplete="off" value={text} placeholder={example} onChange={e => onChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') onUse(); }} className={`${FIELD} text-[1.1875rem] font-bold`} />
       </label>
       <span aria-live="polite" className={`text-sm ${read || !text ? 'text-dim' : 'text-danger'}`}>
         {read
-          ? `${read.length} ${read.length === 1 ? 'set' : 'sets'} of ${amount} ${unit}${read[0].weight ? ` with ${read[0].weight} kg` : ''}. Warm-ups stay.`
+          ? `${read.length} ${read.length === 1 ? 'set' : 'sets'} of ${amount} ${amountUnit}${read[0].weight ? ` with ${read[0].weight} ${unit}` : ''}. Warm-ups stay.`
           : `Type it like ${example}`}
       </span>
       <button type="button" disabled={!read} onClick={onUse} className="min-h-12 rounded-xl border-[1.5px] border-ink font-bold disabled:border-line disabled:text-dim">Use these sets</button>

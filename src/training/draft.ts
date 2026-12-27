@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { SetType } from '../types';
 import { LoadType } from './exerciseLibrary';
+import { parseNumber, readWeight, showWeight, Unit } from './units';
 import { byNewest, LoggedSet, Plan, PlannedSet, RunType, withoutUndefined, Workout } from './workout';
 
 /**
@@ -14,6 +15,8 @@ export interface Draft {
   date: string;
   createdAt: number;
   planId?: string;
+  /** The unit of the typed weights. Missing means kg. */
+  unit?: Unit;
   exercises: DraftExercise[];
   durationMin: string;
   hardness: number | null;
@@ -34,6 +37,8 @@ export interface DraftSet extends Record<NumberField, string> {
   id: string;
   setType: SetType;
   runType?: RunType;
+  /** The exact stored weight that `weight` was filled in from. It counts as long as the text isn't changed. */
+  weightKg?: number;
 }
 
 // ---------- Starting ----------
@@ -44,6 +49,7 @@ const blankSet = (): DraftSet => ({
 });
 
 const toText = (n?: number) => (n === undefined ? '' : String(n));
+const weightText = (kg?: number) => (kg === undefined ? {} : { weight: showWeight(kg, 'kg'), weightKg: kg });
 
 /**
  * A suggestion for a new set. RPE, failure and run time are results of the day itself,
@@ -52,7 +58,7 @@ const toText = (n?: number) => (n === undefined ? '' : String(n));
 export const suggestSet = (from: PlannedSet): DraftSet => ({
   ...blankSet(),
   setType: from.setType === 'Warm-up' ? 'Warm-up' : 'Work',
-  weight: toText(from.weight),
+  ...weightText(from.weight),
   reps: toText(from.reps),
   seconds: toText(from.seconds),
   distanceKm: toText(from.distanceKm),
@@ -120,12 +126,24 @@ export const editWorkout = (workout: Workout): Draft => ({
     setType: s.setType ?? 'Work',
     runType: s.runType,
     ...(Object.fromEntries(NUMBER_FIELDS.map(f => [f, toText(s[f])])) as Record<NumberField, string>),
+    ...weightText(s.weight),
   })))),
   durationMin: toText(workout.durationMin),
   hardness: workout.hardness ?? null,
   note: workout.note ?? '',
   old: workout.old,
 });
+
+/** The same draft with its weights in another unit. New drafts start in kg. */
+export function draftIn(draft: Draft, unit: Unit): Draft {
+  const from = draft.unit ?? 'kg';
+  if (from === unit) return draft;
+  const convert = (set: DraftSet): DraftSet => {
+    const kg = readWeight(set.weight, from, set.weightKg);
+    return Number.isNaN(kg) ? set : { ...set, weight: showWeight(kg, unit), weightKg: kg };
+  };
+  return { ...draft, unit, exercises: draft.exercises.map(e => ({ ...e, sets: e.sets.map(convert) })) };
+}
 
 // ---------- Editing ----------
 
@@ -137,7 +155,10 @@ const insertAt = <T>(list: T[], index: number, item: T) => [...list.slice(0, ind
 
 export const addExercise = (draft: Draft, exerciseId: string, workouts: Workout[]): Draft => ({
   ...draft,
-  exercises: [...draft.exercises, newExercise(exerciseId, lastSetsOf(workouts, exerciseId, draft.date).map(suggestSet))],
+  exercises: [
+    ...draft.exercises,
+    ...draftIn({ ...draft, unit: 'kg', exercises: [newExercise(exerciseId, lastSetsOf(workouts, exerciseId, draft.date).map(suggestSet))] }, draft.unit ?? 'kg').exercises,
+  ],
 });
 
 /** The new set starts with the previous set's numbers, because most sets repeat. */
@@ -145,8 +166,8 @@ export const addSet = (draft: Draft, key: string): Draft =>
   updateExercise(draft, key, e => {
     const previous = e.sets.at(-1);
     if (!previous) return { ...e, sets: [blankSet()] };
-    const { setType, weight, reps, seconds, distanceKm, runType } = previous;
-    const next = { ...blankSet(), weight, reps, seconds, distanceKm, runType };
+    const { setType, weight, weightKg, reps, seconds, distanceKm, runType } = previous;
+    const next = { ...blankSet(), weight, weightKg, reps, seconds, distanceKm, runType };
     return { ...e, sets: [...e.sets, { ...next, setType: setType === 'Warm-up' ? 'Warm-up' : 'Work' }] };
   });
 
@@ -197,11 +218,12 @@ export function undoRemove(draft: Draft, removed: Removed): Draft {
 }
 
 /** Reads "3 × 8 × 60 kg" as sets × reps × weight, or sets × seconds × weight for timed exercises. */
-export function parseSetsShortcut(text: string, load: LoadType): DraftSet[] | null {
+export function parseSetsShortcut(text: string, load: LoadType, unit: Unit): DraftSet[] | null {
   if (load === 'run') return null;
-  const match = text.trim().match(/^(\d{1,2})\s*[x×*]\s*(\d{1,4})(?:\s*[x×*]\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:kg)?)?$/i);
+  const match = text.trim().match(/^(\d{1,2})\s*[x×*]\s*(\d{1,4})(?:\s*[x×*]\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|lb)?)?$/i);
   if (!match) return null;
-  const [, count, amount, weight = ''] = match;
+  const [, count, amount, weight = '', typedUnit = unit] = match;
+  if (typedUnit.toLowerCase() !== unit) return null;
   if (Number(count) < 1 || Number(count) > 20 || Number(amount) < 1) return null;
   return Array.from({ length: Number(count) }, () => ({
     ...blankSet(), weight: weight.replace(',', '.'), [load === 'time' ? 'seconds' : 'reps']: amount,
@@ -210,7 +232,7 @@ export function parseSetsShortcut(text: string, load: LoadType): DraftSet[] | nu
 
 /** Quick entry replaces the work sets and keeps filled warm-ups. Null when the text can't be read. */
 export function applyShortcut(draft: Draft, key: string, text: string, load: LoadType): { draft: Draft; removed: Removed } | null {
-  const added = parseSetsShortcut(text, load);
+  const added = parseSetsShortcut(text, load, draft.unit ?? 'kg');
   const sets = draft.exercises.find(e => e.key === key)?.sets;
   if (!added || !sets) return null;
   const warmUps = sets.filter(s => s.setType === 'Warm-up' && !isBlank(s));
@@ -230,9 +252,6 @@ export interface Issue {
   message: string;
 }
 
-/** Accepts "62.5" and "62,5". NaN for anything else. */
-export const parseNumber = (text: string) => (/^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
-
 const isRealDate = (date: string) => {
   const parsed = new Date(`${date}T00:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
@@ -241,6 +260,7 @@ const isRealDate = (date: string) => {
 const MAX_SETS = 500;
 
 export const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: string; missing?: string }> = {
+  /** In kg. The message for lb is in readField. */
   weight: { ok: n => n <= 2000, message: 'Enter a weight in kg, such as 62.5', missing: 'no weight' },
   reps: { ok: n => Number.isInteger(n) && n >= 1 && n <= 1000, message: 'Enter whole reps, at least 1. To remove a set, delete it', missing: 'no reps' },
   rpe: { ok: n => n >= 1 && n <= 10 && Number.isInteger(n * 2), message: 'RPE goes from 1 to 10 in steps of 0.5' },
@@ -250,6 +270,14 @@ export const LIMITS: Record<NumberField, { ok: (n: number) => boolean; message: 
   calories: { ok: n => n <= 100_000, message: 'Enter calories as a number' },
   elevationM: { ok: n => n <= 20_000, message: 'Enter elevation in metres' },
 };
+
+/** The number typed in one field, with weights in kg, or what is wrong with it. Not for empty fields. */
+export function readField(row: DraftSet, field: NumberField, unit: Unit = 'kg'): { value: number; message?: undefined } | { value?: undefined; message: string } {
+  const { ok, message } = LIMITS[field];
+  const value = field === 'weight' ? readWeight(row.weight, unit, row.weightKg) : parseNumber(row[field]);
+  if (!Number.isNaN(value) && ok(value)) return { value };
+  return { message: field === 'weight' && unit === 'lb' ? 'Enter a weight in lb, such as 135' : message };
+}
 
 const isBlank = (set: DraftSet) => NUMBER_FIELDS.every(f => set[f].trim() === '');
 
@@ -312,10 +340,9 @@ export function finishDraft(
           }
           continue;
         }
-        const n = parseNumber(row[field]);
-        if (Number.isNaN(n) || !LIMITS[field].ok(n)) {
-          issues.push({ exerciseKey: key, setId: row.id, field, message: LIMITS[field].message });
-        } else values[field] = n;
+        const { value, message } = readField(row, field, draft.unit);
+        if (message) issues.push({ exerciseKey: key, setId: row.id, field, message });
+        else values[field] = value;
       }
       // No added weight means body weight only.
       if (load === 'added') values.weight ??= 0;

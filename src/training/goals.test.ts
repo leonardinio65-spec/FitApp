@@ -116,12 +116,12 @@ it('saves only the fields that belong to the type', () => {
   expect(goal).toMatchObject({ type: 'weekly-km', start: 0, target: 20, startDate: TODAY });
   expect(Object.keys(goal!).sort()).toEqual(['createdAt', 'id', 'start', 'startDate', 'target', 'type']);
   expect(finishGoal(form({ type: 'weekly-km', target: '25' }), [goal!], TODAY).error).toContain('already have');
-  expect(finishGoal({ ...editGoal(goal!), target: '25' }, [goal!], TODAY).goal).toEqual({ ...goal, target: 25 });
+  expect(finishGoal({ ...editGoal(goal!, 'kg'), target: '25' }, [goal!], TODAY).goal).toEqual({ ...goal, target: 25 });
 });
 
 it('keeps the start of an edited goal, but starts again when it measures something else', () => {
-  expect(finishGoal({ ...editGoal(PULL_UPS), target: '25' }, [PULL_UPS], TODAY).goal).toEqual({ ...PULL_UPS, target: 25 });
-  expect(finishGoal({ ...editGoal(PULL_UPS), exerciseId: 'dip' }, [PULL_UPS], TODAY).goal).toMatchObject({ id: 'g', exerciseId: 'dip', startDate: TODAY });
+  expect(finishGoal({ ...editGoal(PULL_UPS, 'kg'), target: '25' }, [PULL_UPS], TODAY).goal).toEqual({ ...PULL_UPS, target: 25 });
+  expect(finishGoal({ ...editGoal(PULL_UPS, 'kg'), exerciseId: 'dip' }, [PULL_UPS], TODAY).goal).toMatchObject({ id: 'g', exerciseId: 'dip', startDate: TODAY });
 });
 
 it('reads minutes and seconds', () => {

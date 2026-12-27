@@ -1,6 +1,6 @@
 /*
  * The new screens with made-up workouts, kept in memory only. Nothing here connects to a database.
- * Run `npm run preview:screens` and open http://localhost:3000. Add ?nogoals to start without goals, ?new for a first-time user, ?setup for the first setup, ?fail for a failing save.
+ * Run `npm run preview:screens` and open http://localhost:3000. Add ?nogoals to start without goals, ?new for a first-time user, ?setup for the first setup, ?lb for pounds, ?fail for a failing save.
  */
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -91,7 +91,7 @@ function Preview() {
     exercises: [],
     weights: isNew ? [] : WEIGHTS,
     goals: isNew || options.has('nogoals') ? [] : GOALS,
-    profile: { name: 'Sam', unit: 'kg', createdAt: 0, setupDone: !options.has('setup'), showRpe: !options.has('norpe'), ...(options.has('targets') && { muscleTargets: { Chest: 6, Lats: 6, Quads: 3 }, weeklyKmTarget: 20 }) },
+    profile: { name: 'Sam', unit: options.has('lb') ? 'lb' : 'kg', createdAt: 0, setupDone: !options.has('setup'), showRpe: !options.has('norpe'), ...(options.has('targets') && { muscleTargets: { Chest: 6, Lats: 6, Quads: 3 }, weeklyKmTarget: 20 }) },
   });
   const [actions] = useState((): AppActions => {
     const change = async (next: (old: AppData) => Partial<AppData>) => {

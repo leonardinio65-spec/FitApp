@@ -1,8 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
 import { parseBodyWeight, WEIGHT_ERROR } from './bodyWeight';
 import { Catalog, CatalogExercise, recentExercises } from './catalog';
-import { LIMITS, parseNumber } from './draft';
+import { LIMITS } from './draft';
 import { activeGoals, currentOf, goalPoints, GoalSource, Measure } from './goals';
+import { fromKg, parseNumber, readWeight, showWeight, toKg, Unit } from './units';
 import { Goal, Workout } from './workout';
 
 /** A goal while it is being typed. Numbers are text. */
@@ -16,9 +17,14 @@ export interface GoalForm {
   start: string;
   target: string;
   endDate: string;
+  /** The unit of typed weights. */
+  unit: Unit;
+  /** The exact weights that the texts were filled in from. They count as long as the text isn't changed. */
+  startKg?: number;
+  targetKg?: number;
 }
 
-export const BLANK_GOAL: GoalForm = { id: '', type: '', exerciseId: '', reps: '5', distanceKm: '5', start: '', target: '', endDate: '' };
+export const BLANK_GOAL: GoalForm = { id: '', type: '', exerciseId: '', reps: '5', distanceKm: '5', start: '', target: '', endDate: '', unit: 'kg' };
 
 /** "64:00", "1:04:00" or "64.5" as minutes. */
 export function parseMinutes(text: string): number {
@@ -28,7 +34,10 @@ export function parseMinutes(text: string): number {
   return parts.reduce((total, p) => total * 60 + Number(p), 0) / 60;
 }
 
-const asText = (type: Goal['type'], value: number) => {
+const isWeight = (type: GoalForm['type']) => type === 'weight' || type === 'body-weight';
+
+const asText = (type: Goal['type'], value: number, unit: Unit) => {
+  if (isWeight(type)) return showWeight(value, unit);
   if (type !== 'run-time') return String(Math.round(value * 100) / 100);
   const seconds = Math.round(value * 60);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -60,6 +69,7 @@ export function changeMeasure(form: GoalForm, change: Partial<GoalForm>, source:
   const next = { ...form, ...change };
   if (change.type && change.type !== form.type) {
     next.target = '';
+    next.targetKg = undefined;
     const fitting = exercisesFor(change.type, source.catalog, source.workouts);
     if (!fitting.some(e => e.id === next.exerciseId)) {
       const usual = change.type === 'reps' ? 'pull-up' : 'bench-press';
@@ -68,29 +78,44 @@ export function changeMeasure(form: GoalForm, change: Partial<GoalForm>, source:
     }
   }
   const measure = measureOf(next);
-  const now = measure && currentOf(measure.type, goalPoints(measure, source));
-  return { ...next, start: now && measure ? asText(measure.type, measure.type === 'body-weight' ? Math.round(now * 10) / 10 : now) : '' };
+  let now = measure && currentOf(measure.type, goalPoints(measure, source));
+  // An average has many decimals. One is enough in the unit that is shown.
+  if (now && next.type === 'body-weight') now = toKg(Math.round(fromKg(now, next.unit) * 10) / 10, next.unit);
+  return { ...next, start: now && measure ? asText(measure.type, now, next.unit) : '', startKg: now && isWeight(next.type) ? now : undefined };
 }
 
-export function editGoal(goal: Goal): GoalForm {
+export function editGoal(goal: Goal, unit: Unit): GoalForm {
   return {
-    ...BLANK_GOAL, id: goal.id, type: goal.type, target: asText(goal.type, goal.target),
+    ...BLANK_GOAL, id: goal.id, type: goal.type, unit, target: asText(goal.type, goal.target, unit),
+    ...(isWeight(goal.type) && { startKg: goal.start, targetKg: goal.target }),
     ...('exerciseId' in goal && { exerciseId: goal.exerciseId }),
     ...('reps' in goal && { reps: String(goal.reps) }),
     ...('distanceKm' in goal && { distanceKm: String(goal.distanceKm) }),
-    ...('endDate' in goal && { endDate: goal.endDate, start: asText(goal.type, goal.start) }),
+    ...('endDate' in goal && { endDate: goal.endDate, start: asText(goal.type, goal.start, unit) }),
+  };
+}
+
+/** The same form with its weights in another unit. */
+export function goalFormIn(form: GoalForm, unit: Unit): GoalForm {
+  if (form.unit === unit || !isWeight(form.type)) return { ...form, unit };
+  const start = readWeight(form.start, form.unit, form.startKg);
+  const target = readWeight(form.target, form.unit, form.targetKg);
+  return {
+    ...form, unit,
+    ...(!Number.isNaN(start) && { start: showWeight(start, unit), startKg: start }),
+    ...(!Number.isNaN(target) && { target: showWeight(target, unit), targetKg: target }),
   };
 }
 
 /** Whether the form still measures the same as the saved goal. If not, the goal starts again today. */
 export const isSameMeasure = (form: GoalForm, saved: Goal | undefined) =>
-  !!saved && form.type === saved.type && JSON.stringify(measureOf(form)) === JSON.stringify(measureOf(editGoal(saved)));
+  !!saved && form.type === saved.type && JSON.stringify(measureOf(form)) === JSON.stringify(measureOf(editGoal(saved, form.unit)));
 
 export type FinishedGoal = { goal: Goal; error?: undefined } | { goal?: undefined; error: string };
 
 /** Turns the form into a goal, or says what is missing. `today` is the user's calendar day. */
 export function finishGoal(form: GoalForm, goals: Goal[], today: string): FinishedGoal {
-  const { type } = form;
+  const { type, unit } = form;
   if (!type) return { error: 'Choose what you want to reach' };
   const saved = goals.find(g => g.id === form.id);
   const same = isSameMeasure(form, saved);
@@ -110,9 +135,11 @@ export function finishGoal(form: GoalForm, goals: Goal[], today: string): Finish
   const measure = measureOf(form);
   if (!measure) return { error: 'Enter for how many reps, as a whole number' };
 
-  const read = (text: string) => {
+  const read = (text: string, filledIn?: number) => {
     if (type === 'run-time') return parseMinutes(text);
-    return type === 'body-weight' ? parseBodyWeight(text) ?? NaN : parseNumber(text);
+    if (type === 'reps') return parseNumber(text);
+    const kg = readWeight(text, unit, filledIn);
+    return type === 'weight' || kg === filledIn ? kg : parseBodyWeight(text, unit) ?? NaN;
   };
   const isAllowed = (n: number) => {
     switch (type) {
@@ -122,20 +149,20 @@ export function finishGoal(form: GoalForm, goals: Goal[], today: string): Finish
       case 'run-time': return LIMITS.minutes.ok(n);
     }
   };
-  const example = { reps: 'Use a whole number', weight: 'Use kg, such as 62.5', 'body-weight': WEIGHT_ERROR, 'run-time': 'Use minutes, such as 25:00' }[type];
+  const example = { reps: 'Use a whole number', weight: unit === 'kg' ? 'Use kg, such as 62.5' : 'Use lb, such as 135', 'body-weight': WEIGHT_ERROR[unit], 'run-time': 'Use minutes, such as 25:00' }[type];
   const problem = (text: string, missing: string) => (text.trim() === '' ? missing : type === 'body-weight' ? example : `${missing}. ${example}`);
 
-  let start = read(form.start);
-  let target = read(form.target);
+  let start = read(form.start, form.startKg);
+  let target = read(form.target, form.targetKg);
   if (!isAllowed(start)) return { error: problem(form.start, 'Enter where you are now') };
   if (!isAllowed(target) || target === 0) return { error: problem(form.target, 'Enter your target') };
   // What wasn't retyped keeps its exact value.
-  if (same && form.start === editGoal(saved!).start) start = saved!.start;
-  if (same && form.target === editGoal(saved!).target) target = saved!.target;
+  if (same && form.start === editGoal(saved!, unit).start) start = saved!.start;
+  if (same && form.target === editGoal(saved!, unit).target) target = saved!.target;
 
   if (target === start) return { error: 'The target is the same as the start' };
-  if ((type === 'reps' || type === 'weight') && target < start) return { error: `The target must be higher than ${asText(type, start)} ${type === 'reps' ? 'reps' : 'kg'}` };
-  if (type === 'run-time' && target > start) return { error: `The target must be faster than ${asText(type, start)}` };
+  if ((type === 'reps' || type === 'weight') && target < start) return { error: `The target must be higher than ${asText(type, start, unit)} ${type === 'reps' ? 'reps' : unit}` };
+  if (type === 'run-time' && target > start) return { error: `The target must be faster than ${asText(type, start, unit)}` };
   if (!form.endDate) return { error: 'Choose an end date' };
   if (form.endDate <= today) return { error: 'The end date must be in the future' };
   return { goal: { ...base, ...measure, start, target, endDate: form.endDate } };

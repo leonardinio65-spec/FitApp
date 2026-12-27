@@ -1,6 +1,7 @@
 import { formatLongDay } from '../log/format';
 import { Icon } from '../log/ui';
 import { GoalSource, GoalStatus, progressOf, weeklyProgress } from '../training/goals';
+import { Unit } from '../training/units';
 import { Goal } from '../training/workout';
 import { showValue, titleOf, withUnit } from './goalText';
 
@@ -20,20 +21,20 @@ export function StatusMark({ status }: { status: GoalStatus }) {
 }
 
 /** The words and numbers that the list, the page and the start page share. */
-export function summaryOf(goal: Goal, source: GoalSource, today: string) {
+export function summaryOf(goal: Goal, source: GoalSource, today: string, unit: Unit) {
   const { type, target } = goal;
-  const title = titleOf(goal, source.catalog);
+  const title = titleOf(goal, source.catalog, unit);
   if (goal.type === 'weekly-km') {
     const { now, left, way, status } = weeklyProgress(target, source, goal.finishedDate ?? today);
     return {
-      title, way, status, now: showValue(type, now), left: status === 'reached' ? 'Target reached' : `${withUnit(type, left)} left`,
+      title, way, status, now: showValue(type, now, unit), left: status === 'reached' ? 'Target reached' : `${withUnit(type, left, unit)} left`,
       levels: 0, levelsDone: 0, level: 'Until Sunday', when: 'Starts again every Monday',
     };
   }
   const { now, left, way, status, levels, levelsDone, nextLevel } = progressOf(goal, source, today);
   return {
-    title, way, status, levels, levelsDone, now: showValue(type, now), left: status === 'reached' ? 'Target reached' : `${withUnit(type, left)} left`,
-    level: `Level ${levelsDone} of ${levels} done${nextLevel === null ? '' : `, next at ${withUnit(type, nextLevel)}`}`,
+    title, way, status, levels, levelsDone, now: showValue(type, now, unit), left: status === 'reached' ? 'Target reached' : `${withUnit(type, left, unit)} left`,
+    level: `Level ${levelsDone} of ${levels} done${nextLevel === null ? '' : `, next at ${withUnit(type, nextLevel, unit)}`}`,
     when: `${goal.endDate < today ? 'Ended' : 'Until'} ${formatLongDay(goal.endDate)}`,
   };
 }

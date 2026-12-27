@@ -1,3 +1,4 @@
+import { useUnit } from '../app/unit';
 import { ChartCard, ChartLine } from '../charts/ChartCard';
 import { paceTicks, ticksFor } from '../charts/scale';
 import { formatDay, formatLongDay, formatShortDay } from '../log/format';
@@ -5,9 +6,10 @@ import { BackTo, Button, CARD, PAGE, TITLE, WIDE } from '../log/ui';
 import { WeeklyKmCard } from '../progress/RunningSection';
 import { addDays } from '../training/bodyWeight';
 import { DatedGoal, GoalSource, progressOf, weeklyProgress } from '../training/goals';
+import { fromKg } from '../training/units';
 import { Goal } from '../training/workout';
 import { GoalNumbers, summaryOf } from './GoalParts';
-import { describeChange, showValue, UNITS, withUnit } from './goalText';
+import { describeChange, showValue, unitOf, withUnit } from './goalText';
 
 export function GoalPage({ goal, source, today, onBack, onEdit, onNew, onMove, onFinish, onReopen, onDelete }: {
   goal: Goal;
@@ -22,16 +24,17 @@ export function GoalPage({ goal, source, today, onBack, onEdit, onNew, onMove, o
   onReopen: () => void;
   onDelete: () => void;
 }) {
-  const summary = summaryOf(goal, source, today);
+  const unit = useUnit();
+  const summary = summaryOf(goal, source, today, unit);
   const dated = goal.type === 'weekly-km' ? null : { goal, progress: progressOf(goal, source, today) };
   const { finishedDate } = goal;
 
   const lines = [finishedDate ? `Finished on ${formatLongDay(finishedDate)}` : summary.when];
   if (dated) {
     const { perWeek, forecast, status } = dated.progress;
-    lines.push(`Started at ${withUnit(goal.type, goal.start)} on ${formatShortDay(goal.startDate)}`);
+    lines.push(`Started at ${withUnit(goal.type, goal.start, unit)} on ${formatShortDay(goal.startDate)}`);
     if (!finishedDate) {
-      if (perWeek !== null) lines.push(`${describeChange(goal.type, perWeek)} per week needed`);
+      if (perWeek !== null) lines.push(`${describeChange(goal.type, perWeek, unit)} per week needed`);
       if (forecast) lines.push(`Forecast: around ${formatLongDay(forecast)} (estimate)`);
       if (dated.goal.endDate <= today && status !== 'reached') lines.push('The end date is here. You can choose a later one under Edit.');
     }
@@ -84,25 +87,28 @@ export function GoalPage({ goal, source, today, onBack, onEdit, onNew, onMove, o
 const FORECAST_FROM_DAYS = 42;
 
 function WayChart({ goal, progress: { points, trend, forecast }, today }: { goal: DatedGoal; progress: ReturnType<typeof progressOf>; today: string }) {
+  const unit = useUnit();
   const { type, start, target, startDate, endDate, finishedDate } = goal;
+  const weight = type === 'body-weight';
+  // The lines of the chart need round numbers in the unit that is shown.
+  const shown = (value: number) => (weight || type === 'weight' ? fromKg(value, unit) : value);
   const asOf = finishedDate ?? today;
-  const lines: ChartLine[] = [{ from: { day: startDate, value: start }, to: { day: endDate, value: target }, text: 'Line to the target' }];
+  const lines: ChartLine[] = [{ from: { day: startDate, value: shown(start) }, to: { day: endDate, value: shown(target) }, text: 'Line to the target' }];
   if (trend && forecast) {
     const recent = addDays(asOf, -FORECAST_FROM_DAYS);
     const from = recent > startDate ? recent : startDate;
     const to = forecast < endDate ? forecast : endDate;
-    if (to > from) lines.push({ from: { day: from, value: trend(from) }, to: { day: to, value: trend(to) }, text: 'Forecast (estimate)', estimate: true });
+    if (to > from) lines.push({ from: { day: from, value: shown(trend(from)) }, to: { day: to, value: shown(trend(to)) }, text: 'Forecast (estimate)', estimate: true });
   }
-  const weight = type === 'body-weight';
   const describe = (value: number) => {
-    if (weight) return `7-day average ${withUnit(type, value)}`;
-    if (goal.type === 'weight') return `${withUnit(type, value)} for ${goal.reps} reps or more`;
-    return type === 'run-time' ? `${showValue(type, value)} ${UNITS[type]}` : withUnit(type, value);
+    if (weight) return `7-day average ${withUnit(type, value, unit)}`;
+    if (goal.type === 'weight') return `${withUnit(type, value, unit)} for ${goal.reps} reps or more`;
+    return type === 'run-time' ? `${showValue(type, value, unit)} ${unitOf(type, unit)}` : withUnit(type, value, unit);
   };
   return (
     <ChartCard title="Way to the target" lines={lines} dots={weight} legend={weight ? '7-day average' : 'Your results'}
-      points={points.map(p => ({ ...p, text: `${formatDay(p.day, today)}: ${describe(p.value)}` }))}
-      format={type === 'run-time' ? v => showValue(type, v) : undefined} ticks={type === 'run-time' && Math.abs(target - start) < 3 ? paceTicks : ticksFor}
+      points={points.map(p => ({ day: p.day, value: shown(p.value), text: `${formatDay(p.day, today)}: ${describe(p.value)}` }))}
+      format={type === 'run-time' ? v => showValue(type, v, unit) : undefined} ticks={type === 'run-time' && Math.abs(target - start) < 3 ? paceTicks : ticksFor}
       single="Not enough results for a forecast yet. It needs at least 3 in 6 weeks."
       empty={weight ? 'No weight since the start yet. Enter one, and your way appears here.' : 'No result since the start yet. Log a training, and your way appears here.'}
       info={{

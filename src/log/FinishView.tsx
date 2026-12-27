@@ -1,4 +1,5 @@
-import { Draft, Issue, parseNumber } from '../training/draft';
+import { Draft, Issue } from '../training/draft';
+import { parseNumber } from '../training/units';
 import { plural } from './format';
 import { Button, FIELD, NARROW, PAGE } from './ui';
 
