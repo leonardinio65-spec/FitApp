@@ -112,6 +112,16 @@ function Preview() {
       deleteWeight: gone => change(d => ({ weights: d.weights.filter(w => w.day !== gone) })),
       saveGoal: g => change(d => ({ goals: put(d.goals, g).sort((a, b) => a.createdAt - b.createdAt) })),
       deleteGoal: id => change(d => ({ goals: d.goals.filter(g => g.id !== id) })),
+      importData: async (imported, onProgress) => {
+        for (let done = 0; done < imported.workouts.length; done += 7) {
+          onProgress(done);
+          await new Promise(resolve => setTimeout(resolve, 200));
+          if (options.has('fail') && done >= 14) throw new Error('Preview of a stopped import');
+        }
+        const add = <T extends { id: string }>(old: T[], more: T[]) => [...old, ...more.filter(x => !old.some(o => o.id === x.id))];
+        setData(d => ({ ...d, workouts: add(d.workouts, imported.workouts).sort(byNewest), plans: add(d.plans, imported.plans), exercises: add(d.exercises, imported.exercises) }));
+        return { added: imported.workouts.length, alreadyThere: 0, missing: 0 };
+      },
       updateProfile: p => change(d => ({ profile: { ...d.profile, ...p } })),
     };
   });

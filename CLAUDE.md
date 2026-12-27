@@ -49,11 +49,13 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Home shows only what exists. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
 - Weekly numbers, muscle levels and runs come from `src/training/summary.ts`. One workout counts as one run, and pace uses only the timed sets of one run type.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
+- The import screens (`src/settings/ImportScreens.tsx`) get their questions and report from `src/training/importQuestions.ts`. The dumbbell question comes last, because an answer about an own exercise can make it necessary. Own exercises that were never used are left out.
+- The old live app has no download button, so making a backup file from it still needs a way.
 - Settings (`src/settings/`) open from the person button on Home and belong to the Home tab. "No target" for weekly km is saved as 0.
 - First setup (`src/account/SetupScreen.tsx`, rules in `src/training/setup.ts`): shown when `setupDone` is false and there are no workouts. Answers stay on the device until the end and are then saved together. Preview: `?setup`.
 - Deleting an account asks for the Google sign-in again before anything is deleted, then deletes the data, the profile and the sign-in. The guest list entry stays.
 - "Download my data" (`ownBackup.ts`) is the new format, version 2. `backup.ts` is the old format.
-- The owner approved the whole design and asked for it to be built. Unfinished: the import screens.
+- The owner approved the whole design, and all its screens are built.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

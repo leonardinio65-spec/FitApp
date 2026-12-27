@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { GROUPS } from '../log/PickerView';
 import { BackTo, BottomBar, Button, Choice, FIELD, Icon, PAGE, TITLE } from '../log/ui';
 import { Catalog, findByName } from '../training/catalog';
@@ -19,6 +19,33 @@ export const LOAD_TEXT: Record<LoadType, string> = {
 export interface ExerciseFormValues { id?: string; name: string; group: MuscleGroup; load: LoadType | ''; main: Muscle[]; helpers: Muscle[] }
 export const BLANK_FORM: ExerciseFormValues = { name: '', group: 'Chest', load: '', main: [], helpers: [] };
 
+/** Main and helper muscles. A muscle is never both. The import uses the same fields. */
+export function MuscleFields({ main, helpers, error, onChange }: {
+  main: Muscle[]; helpers: Muscle[]; error?: ReactNode; onChange: (change: { main: Muscle[]; helpers: Muscle[] }) => void;
+}) {
+  const values = { main, helpers };
+  const toggle = (list: 'main' | 'helpers', muscle: Muscle) => {
+    const without = { main: main.filter(m => m !== muscle), helpers: helpers.filter(m => m !== muscle) };
+    onChange(values[list].includes(muscle) ? without : { ...without, [list]: [...without[list], muscle] });
+  };
+  const muscles = (list: 'main' | 'helpers', title: string, hint: string) => (
+    <div role="group" aria-label={title} className="flex flex-col gap-2">
+      <span className="font-semibold">{title}</span>
+      <span className="text-sm text-dim">{hint}</span>
+      <div className="flex flex-wrap gap-2">
+        {MUSCLES.map(m => <Choice key={m} on={values[list].includes(m)} className="rounded-full px-3.5 text-[0.9375rem]" onClick={() => toggle(list, m)}>{m}</Choice>)}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {muscles('main', 'Main muscles', 'They count as one full set. Choose at least one.')}
+      {error}
+      {muscles('helpers', 'Helper muscles (optional)', 'They count as half a set.')}
+    </>
+  );
+}
+
 export function ExerciseForm({ values, locked, saving, catalog, onChange, onSave, onBack, onOpenExisting }: {
   values: ExerciseFormValues;
   /** The type can't change once there are saved sets. */
@@ -35,21 +62,6 @@ export function ExerciseForm({ values, locked, saving, catalog, onChange, onSave
   const nameError = twin ? `${twin.name} is already in the list` : tried && !values.name.trim() ? 'Enter a name' : '';
   const complete = values.name.trim() !== '' && !twin && values.load !== '' && values.main.length > 0;
 
-  /** A muscle is either main or helper, never both. */
-  const toggle = (list: 'main' | 'helpers', muscle: Muscle) => {
-    const other = list === 'main' ? 'helpers' : 'main';
-    const on = values[list].includes(muscle);
-    onChange({ ...values, [list]: on ? values[list].filter(m => m !== muscle) : [...values[list], muscle], [other]: values[other].filter(m => m !== muscle) });
-  };
-  const muscles = (list: 'main' | 'helpers', title: string, hint: string) => (
-    <div role="group" aria-label={title} className="flex flex-col gap-2">
-      <span className="font-semibold">{title}</span>
-      <span className="text-sm text-dim">{hint}</span>
-      <div className="flex flex-wrap gap-2">
-        {MUSCLES.map(m => <Choice key={m} on={values[list].includes(m)} className="rounded-full px-3.5 text-[0.9375rem]" onClick={() => toggle(list, m)}>{m}</Choice>)}
-      </div>
-    </div>
-  );
   const error = (text: string) => <span role="alert" className="text-[0.9375rem] font-semibold text-danger">{text}</span>;
 
   return (
@@ -84,9 +96,8 @@ export function ExerciseForm({ values, locked, saving, catalog, onChange, onSave
             {tried && !values.load && error('Choose what you enter')}
           </label>
         )}
-        {muscles('main', 'Main muscles', 'They count as one full set. Choose at least one.')}
-        {tried && values.main.length === 0 && error('Choose at least one main muscle')}
-        {muscles('helpers', 'Helper muscles (optional)', 'They count as half a set.')}
+        <MuscleFields main={values.main} helpers={values.helpers} onChange={change => onChange({ ...values, ...change })}
+          error={tried && values.main.length === 0 && error('Choose at least one main muscle')} />
       </main>
       <BottomBar>
         <Button look="main" className={complete ? '' : 'opacity-60'} disabled={saving} onClick={() => (complete ? onSave() : setTried(true))}>{saving ? 'Saving…' : 'Save exercise'}</Button>

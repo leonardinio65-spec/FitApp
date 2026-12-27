@@ -1,4 +1,5 @@
 import { WeightDay } from '../training/bodyWeight';
+import type { ImportData } from '../training/importBackup';
 import { CustomExercise, Goal, Plan, Profile, Workout } from '../training/workout';
 
 export interface AppData {
@@ -25,6 +26,8 @@ export interface AppActions {
   deleteWeight: (day: string) => Promise<unknown>;
   saveGoal: (goal: Goal) => Promise<unknown>;
   deleteGoal: (id: string) => Promise<unknown>;
+  /** Adds what isn't there yet. Already saved workouts never change. */
+  importData: (data: ImportData, onProgress: (savedWorkouts: number) => void) => Promise<{ added: number; alreadyThere: number; missing: number }>;
   updateProfile: (change: Partial<Profile>) => Promise<unknown>;
 }
 

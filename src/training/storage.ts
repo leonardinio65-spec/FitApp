@@ -138,7 +138,7 @@ export async function importData(
       const part = fresh.slice(i, i + BATCH_SIZE);
       const batch = writeBatch(db);
       part.forEach(item => batch.set(doc(db, 'users', uid, name, item.id), item));
-      await batch.commit();
+      await confirmed(() => batch.commit());
       onSaved(count += part.length);
     }
     return fresh.length;
