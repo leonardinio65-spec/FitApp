@@ -1,0 +1,15 @@
+/* Colours of the new screens. Change them here only: no screen uses a colour value directly. */
+@theme {
+  --font-app: "Archivo Variable", system-ui, sans-serif;
+  --color-app: #0A0A0A;
+  --color-card: #1A1A1A;
+  --color-field: #2A2A2A;
+  --color-line: #353535;
+  --color-ink: #FFFFFF;
+  --color-dim: #ABABAB;
+  /* Main: the main button and changed values. Second: failure sets, the unfinished-workout dot and second chart series. */
+  --color-main: #FFD400;
+  --color-on-main: #1A1400;
+  --color-second: #4DA3FF;
+  --color-danger: #FF7A7A;
+}

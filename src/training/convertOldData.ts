@@ -1,34 +1,10 @@
 import { Exercise, WorkoutSession, WorkoutSet, WorkoutTemplate } from '../types';
 import { findLibraryExercise, getLibraryExercise } from './exerciseLibrary';
-
-export interface ConvertedSet {
-  id: string;
-  exerciseId: string;
-  setType?: WorkoutSet['setType'];
-  weight?: number;
-  reps?: number;
-  rpe?: number;
-  distanceKm?: number;
-  minutes?: number;
-  calories?: number;
-  elevationM?: number;
-  runType?: WorkoutSet['runType'];
-}
-
-export interface ConvertedWorkout {
-  id: string;
-  name: string;
-  /** Calendar day, YYYY-MM-DD. */
-  date: string;
-  planId?: string;
-  sets: ConvertedSet[];
-  /** Old answers kept so nothing is lost. Fatigue isn't the same question as workout hardness, so it isn't reused. */
-  old: { sleepHours?: number; readiness?: number; prePainLevel?: number; postPainLevel?: number; fatigue?: number };
-}
+import { LoggedSet, Plan, RunType, withoutUndefined, Workout } from './workout';
 
 export interface ConversionResult {
-  workouts: ConvertedWorkout[];
-  plans: WorkoutTemplate[];
+  workouts: Workout[];
+  plans: Plan[];
   /** Exercises without an exact match in the library. They keep their old id and name. */
   customExercises: Exercise[];
   report: {
@@ -38,7 +14,7 @@ export interface ConversionResult {
     /** Sets saved with 0 reps, the old way to "remove" a set. */
     zeroRepSetsRemoved: number;
     /** Possible accidental double saves. Kept, for the user to check. */
-    possibleDoubles: { workoutId: string; date: string; exercise: string; sets: number }[];
+    possibleDoubles: { workoutId: string; date: string; exerciseId: string; exercise: string; sets: number }[];
     /** Dumbbell exercises, where the old app never said if the weight was for one or both. */
     checkDumbbellWeights: string[];
     /** Sets whose exercise was deleted in the old app. */
@@ -49,14 +25,19 @@ export interface ConversionResult {
 
 type OldSession = Omit<WorkoutSession, 'sets'> & { sets: string | WorkoutSet[] };
 
-const withoutUndefined = <T extends object>(value: T): T =>
-  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+const NEW_RUN_TYPES: Record<NonNullable<WorkoutSet['runType']>, RunType> = {
+  'Zone 2': 'Easy', Recovery: 'Easy', 'Fast Run': 'Tempo', Interval: 'Interval',
+};
 
-const sameSet = (a: ConvertedSet, b: ConvertedSet) =>
+/** An empty number field was saved as null by the old app. */
+const withoutNull = <T extends object>(value: T): T =>
+  withoutUndefined(Object.fromEntries(Object.entries(value).map(([k, v]) => [k, v ?? undefined])) as T);
+
+const sameSet = (a: LoggedSet, b: LoggedSet) =>
   a.weight === b.weight && a.reps === b.reps && a.rpe === b.rpe && a.setType === b.setType;
 
 /** True when a list is the same block twice, unless all sets are equal (3 × 8 at one weight is normal). */
-function looksDoubled(sets: ConvertedSet[]) {
+function looksDoubled(sets: LoggedSet[]) {
   if (sets.length < 4 || sets.length % 2 !== 0 || sets.every(s => sameSet(s, sets[0]))) return false;
   const half = sets.length / 2;
   return sets.slice(0, half).every((s, i) => sameSet(s, sets[half + i]));
@@ -90,13 +71,14 @@ export function convertOldData(old: {
     possibleDoubles: [], checkDumbbellWeights: [], deletedExerciseIds: [], unreadableWorkoutIds: [],
   };
   const dumbbell = new Set<string>();
-  const workouts: ConvertedWorkout[] = [];
+  const workouts: Workout[] = [];
 
   for (const session of old.sessions) {
     let oldSets: WorkoutSet[];
     try {
       const parsed = typeof session.sets === 'string' ? JSON.parse(session.sets) : session.sets;
       if (!Array.isArray(parsed)) throw new Error('sets is not a list');
+      if (typeof session.timestamp !== 'number' || Number.isNaN(new Date(session.timestamp).getTime())) throw new Error('no date');
       oldSets = parsed;
     } catch {
       report.unreadableWorkoutIds.push(session.id);
@@ -107,12 +89,13 @@ export function convertOldData(old: {
     const kept = oldSets.filter(s => !(s.type === 'strength' && s.reps === 0));
     report.zeroRepSetsRemoved += oldSets.length - kept.length;
 
-    const sets = kept.map((s): ConvertedSet => {
+    const sets = kept.map((s): LoggedSet => {
       const exerciseId = mapId(s.exerciseId);
       if (getLibraryExercise(exerciseId)?.load === 'per-hand') dumbbell.add(nameOf(exerciseId));
-      return withoutUndefined({
+      return withoutNull({
         id: s.id, exerciseId, setType: s.setType, weight: s.weight, reps: s.reps, rpe: s.rpe,
-        distanceKm: s.distance, minutes: s.time, calories: s.calories, elevationM: s.elevation, runType: s.runType,
+        distanceKm: s.distance, minutes: s.time, calories: s.calories, elevationM: s.elevation, 
+        runType: s.runType ? NEW_RUN_TYPES[s.runType] : undefined,
       });
     });
 
@@ -121,7 +104,7 @@ export function convertOldData(old: {
     for (const exerciseId of new Set(sets.map(s => s.exerciseId))) {
       const own = sets.filter(s => s.exerciseId === exerciseId && s.reps !== undefined);
       if (looksDoubled(own)) {
-        report.possibleDoubles.push({ workoutId: session.id, date, exercise: nameOf(exerciseId), sets: own.length });
+        report.possibleDoubles.push({ workoutId: session.id, date, exerciseId, exercise: nameOf(exerciseId), sets: own.length });
       }
     }
 
@@ -130,9 +113,10 @@ export function convertOldData(old: {
       id: session.id,
       name: session.name,
       date,
+      createdAt: session.endTime ?? session.timestamp,
       planId: session.templateId || undefined,
       sets,
-      old: withoutUndefined({
+      old: withoutNull({
         sleepHours: session.sleepHours, readiness: session.readiness,
         prePainLevel: session.prePainLevel, postPainLevel: session.postPainLevel,
         fatigue: session.subjectiveFatigue,
@@ -140,7 +124,11 @@ export function convertOldData(old: {
     }));
   }
 
-  const plans = old.templates.map(t => ({ ...t, exerciseIds: [...new Set(t.exerciseIds.map(mapId))] }));
+  const plans = old.templates.map((t): Plan => ({
+    id: t.id,
+    name: t.name,
+    items: [...new Set(t.exerciseIds.map(mapId))].map(exerciseId => ({ exerciseId, sets: [] })),
+  }));
 
   report.workouts = workouts.length;
   report.checkDumbbellWeights = [...dumbbell];

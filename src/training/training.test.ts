@@ -110,14 +110,21 @@ describe('converting old data', () => {
     expect(workouts[0]).toMatchObject({ date: '2026-03-05', old: { sleepHours: 7, readiness: 6, fatigue: 5 } });
     expect(workouts[0].sets).toHaveLength(8);
     expect(workouts[0].sets[4]).toEqual({ id: 's6', exerciseId: 'pull-up', setType: 'Work', weight: 10, reps: 6, rpe: 8 });
-    expect(workouts[1].sets[0]).toEqual({ id: 'r', exerciseId: 'running', distanceKm: 5, minutes: 25, elevationM: 30, runType: 'Zone 2' });
-    expect(plans[0].exerciseIds).toEqual(['bench-press', 'c1']);
+    expect(workouts[1].sets[0]).toEqual({ id: 'r', exerciseId: 'running', distanceKm: 5, minutes: 25, elevationM: 30, runType: 'Easy' });
+    expect(plans[0]).toEqual({ id: 't', name: 'Mix', items: [{ exerciseId: 'bench-press', sets: [] }, { exerciseId: 'c1', sets: [] }] });
     expect(customExercises.map(e => e.name)).toEqual(['Archer Pull-up']);
     expect(report).toEqual({
       workouts: 2, setsBefore: 10, setsAfter: 9, zeroRepSetsRemoved: 1,
-      possibleDoubles: [{ workoutId: 'a', date: '2026-03-05', exercise: 'Bench Press', sets: 4 }],
+      possibleDoubles: [{ workoutId: 'a', date: '2026-03-05', exerciseId: 'bench-press', exercise: 'Bench Press', sets: 4 }],
       checkDumbbellWeights: ['Hammer Curl'], deletedExerciseIds: ['gone'], unreadableWorkoutIds: ['c'],
     });
+  });
+
+  it('moves old run types to the new ones', () => {
+    const runs = (['Zone 2', 'Recovery', 'Fast Run', 'Interval', undefined] as const).map((runType, i): WorkoutSet =>
+      ({ id: `r${i}`, exerciseId: '7', type: 'cardio', distance: 5, time: 25, runType }));
+    const { workouts } = convertOldData({ ...old, sessions: [session('r', runs)] });
+    expect(workouts[0].sets.map(s => s.runType)).toEqual(['Easy', 'Easy', 'Tempo', 'Interval', undefined]);
   });
 
   it('does not flag normal equal sets as doubles', () => {
