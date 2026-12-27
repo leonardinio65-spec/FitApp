@@ -19,7 +19,9 @@ const day = (ago: number) => Array.from({ length: ago }).reduce<string>(d => day
 /** [exercise, sets as [weight or km, reps or minutes, RPE, type]] */
 type Row = [number, number, number?, LoggedSet['setType']?];
 const workout = (name: string, ago: number, exercises: [string, Row[]][], runType: RunType = 'Easy'): Workout => ({
-  id: `sample-${ago}`, name, date: day(ago), createdAt: 1000 - ago, durationMin: 60, hardness: 7,
+  id: `sample-${ago}`, name, date: day(ago), createdAt: 1000 - ago,
+  // One workout has no hardness, to show how the training load leaves it out.
+  ...(name.endsWith('run') ? { durationMin: Math.round(exercises[0][1][0][1]), hardness: runType === 'Long' ? 6 : 4 } : { durationMin: 50 + (ago % 3) * 10, ...(ago !== 46 && { hardness: 6 + (ago % 4) }) }),
   sets: exercises.flatMap(([exerciseId, rows], e) => rows.map(([a, b, rpe, setType = 'Work'], s): LoggedSet => ({
     id: `${ago}-${e}-${s}`, exerciseId, setType, ...(rpe && { rpe }),
     ...(exerciseId === 'running' ? { distanceKm: a, minutes: b, runType }

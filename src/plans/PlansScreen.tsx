@@ -10,8 +10,9 @@ import { Catalog } from '../training/catalog';
 import { Draft, draftIn } from '../training/draft';
 import { addToPlan, copyPlan, editPlan, finishPlan, newPlan, planFromWorkout } from '../training/plan';
 import { confirmed } from '../training/storage';
-import { Plan, Workout } from '../training/workout';
+import { CustomExercise, Plan, Workout } from '../training/workout';
 import { PlanEditor } from './PlanEditor';
+import { ShareDialog } from './SharePlan';
 
 export interface PlansScreenHandle {
   /** Opens a new plan with the exercises and sets of a workout. */
@@ -27,13 +28,15 @@ const contentOf = (d: Draft) => JSON.stringify([d.name, d.exercises.map(e => [e.
 
 interface Editing { draft: Draft; isNew: boolean; before: string }
 
-export function PlansScreen({ ref, active, view, go, back, plans, workouts, catalog, today, actions, onStart, onNewExercise }: {
+export function PlansScreen({ ref, active, view, go, back, plans, exercises, workouts, catalog, today, actions, onStart, onNewExercise }: {
   ref?: Ref<PlansScreenHandle>;
   active: boolean;
   view: string;
   go: (route: Route) => void;
   back: (to: Route) => void;
   plans: Plan[];
+  /** Own exercises, which travel with a shared plan. */
+  exercises: CustomExercise[];
   workouts: Workout[];
   catalog: Catalog;
   today: string;
@@ -46,6 +49,7 @@ export function PlansScreen({ ref, active, view, go, back, plans, workouts, cata
   const [showIssues, setShowIssues] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Plan | null>(null);
+  const [sharing, setSharing] = useState<Plan | null>(null);
   const [message, setMessage] = useMessage();
 
   const changed = !!editing && contentOf(editing.draft) !== editing.before;
@@ -133,7 +137,8 @@ export function PlansScreen({ ref, active, view, go, back, plans, workouts, cata
                       <button type="button" aria-label={`Start ${p.name}`} onClick={() => onStart(p)} className="min-h-11 rounded-xl bg-ink text-[0.9375rem] font-bold text-app">Start</button>
                       <Button look="small" aria-label={`Edit ${p.name}`} onClick={() => open(editPlan(p), false)}>Edit</Button>
                       <Button look="small" aria-label={`Duplicate ${p.name}`} onClick={() => run(() => actions.savePlan(copyPlan(p)), `${p.name} copied`)}>Duplicate</Button>
-                      <Button look="small" aria-label={`Delete ${p.name}`} className="border-danger! text-danger" onClick={() => setDeleting(p)}>Delete</Button>
+                      <Button look="small" aria-label={`Share ${p.name}`} onClick={() => setSharing(p)}>Share</Button>
+                      <Button look="small" aria-label={`Delete ${p.name}`} className="col-span-2 border-danger! text-danger" onClick={() => setDeleting(p)}>Delete</Button>
                     </div>
                   </section>
                 );
@@ -145,6 +150,7 @@ export function PlansScreen({ ref, active, view, go, back, plans, workouts, cata
       )}
 
       {message && <Toast text={message.text} onUndo={message.undo && (() => { message.undo!(); setMessage(null); })} />}
+      {sharing && <ShareDialog plan={sharing} catalog={catalog} own={exercises} onClose={() => setSharing(null)} />}
       {deleting && (
         <AskDialog title={`Delete ${deleting.name}?`} text="This can’t be undone. Your saved workouts stay as they are." yes="Delete plan"
           onYes={() => { setDeleting(null); run(() => actions.deletePlan(deleting.id), `${deleting.name} deleted`); }} onNo={() => setDeleting(null)} />

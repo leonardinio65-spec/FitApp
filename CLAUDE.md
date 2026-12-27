@@ -52,6 +52,9 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
 - The import screens (`src/settings/ImportScreens.tsx`) get their questions and report from `src/training/importQuestions.ts`. The dumbbell question comes last, because an answer about an own exercise can make it necessary. Own exercises that were never used are left out.
 - The old live app has no download button, so making a backup file from it still needs a way.
+- Training load (Progress, Load) is hardness × minutes (`src/training/load.ts`). Workouts without both are left out and listed. The usual week shows only when the 4 weeks before are complete.
+- Best times and Riegel estimates come from `src/training/raceTimes.ts`: recent runs only, no intervals, and no jump beyond about twice the distance.
+- A plan is shared as a link that holds the whole plan after `#plan=` (`src/training/sharedPlan.ts`). Weights are left out, nothing is stored on a server, and the friend is asked before anything is added. Read such links strictly, because anyone can write one.
 - Settings (`src/settings/`) open from the person button on Home and belong to the Home tab. "No target" for weekly km is saved as 0.
 - First setup (`src/account/SetupScreen.tsx`, rules in `src/training/setup.ts`): shown when `setupDone` is false and there are no workouts. Answers stay on the device until the end and are then saved together. Preview: `?setup`.
 - Deleting an account asks for the Google sign-in again before anything is deleted, then deletes the data, the profile and the sign-in. The guest list entry stays.

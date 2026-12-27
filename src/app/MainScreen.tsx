@@ -8,6 +8,7 @@ import { dayOf } from '../log/format';
 import { useKeyboardOpen } from '../log/hooks';
 import { LogScreen, LogScreenHandle, LogView } from '../log/LogScreen';
 import { PlansScreen, PlansScreenHandle } from '../plans/PlansScreen';
+import { ReceivedPlan } from '../plans/SharePlan';
 import { ProgressScreen, ProgressScreenHandle } from '../progress/ProgressScreen';
 import { buildCatalog } from '../training/catalog';
 import { editWorkout, repeatWorkout, startFromPlan } from '../training/draft';
@@ -88,7 +89,7 @@ export function MainScreen({ uid, data, actions, account }: { uid: string; data:
               onPlans={() => go({ tab: 'Log', view: 'plans' })} onNewExercise={newExercise} />
           </div>
           <div className={pane(inPlans)}>
-            <PlansScreen ref={planList} active={inPlans} view={route.view} go={go} back={back} plans={plans} workouts={workouts} catalog={catalog} today={today}
+            <PlansScreen ref={planList} active={inPlans} view={route.view} go={go} back={back} plans={plans} exercises={exercises} workouts={workouts} catalog={catalog} today={today}
               actions={actions} onStart={plan => log.current?.open(startFromPlan(plan, today, workouts))} onNewExercise={newExercise} />
           </div>
           <div className={pane(route.tab === 'History')}>
@@ -100,6 +101,7 @@ export function MainScreen({ uid, data, actions, account }: { uid: string; data:
             <ExercisesScreen active={route.tab === 'Exercises'} route={route} go={go} back={back} workouts={workouts} exercises={exercises}
               hidden={profile.hiddenExercises ?? []} catalog={catalog} today={today} actions={actions} onSetGoal={id => progress.current?.newGoal(id)} />
           </div>
+          <ReceivedPlan catalog={catalog} actions={actions} onAdded={() => go({ tab: 'Log', view: 'plans' })} />
           {!keyboardOpen && !(inLog && status.entering) && (
             <nav aria-label="Main" className="grid flex-none grid-cols-5 border-t border-line bg-card px-1 pt-1.5 pb-3.5 lg:hidden">{tabs(false)}</nav>
           )}
