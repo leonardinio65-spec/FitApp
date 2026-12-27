@@ -3,7 +3,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnviro
 import { collection, deleteDoc, doc, Firestore, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { convertOldData } from '../src/training/convertOldData';
-import { saveWorkout } from '../src/training/storage';
+import { importData, saveWorkout } from '../src/training/storage';
 import { Goal, Profile, Workout } from '../src/training/workout';
 
 let env: RulesTestEnvironment;
@@ -112,4 +112,20 @@ it('accepts workouts and plans converted from the old app', async () => {
   const ann = as('ann', 'ann@example.com');
   await assertSucceeds(saveWorkout(ann, 'ann', workouts[0]));
   await assertSucceeds(setDoc(doc(ann, 'users/ann/plans/t'), plans[0]));
+});
+
+it('imports many workouts, can be repeated, and never overwrites later changes', async () => {
+  const ann = as('ann', 'ann@example.com');
+  const workouts = Array.from({ length: 120 }, (_, i): Workout => ({ ...workout, id: `old-${i}` }));
+  const data = { workouts, plans: [], exercises: [] };
+  await saveWorkout(ann, 'ann', { ...workout, id: 'old-0', name: 'Edited' });
+
+  const progress: number[] = [];
+  expect(await importData(ann, 'ann', data, n => progress.push(n))).toEqual({ added: 119, alreadyThere: 1, missing: 0 });
+  expect(progress).toEqual([1, 51, 101, 120]);
+  expect(await importData(ann, 'ann', data)).toEqual({ added: 0, alreadyThere: 120, missing: 0 });
+
+  const saved = await getDocs(collection(ann, 'users/ann/workouts'));
+  expect(saved.size).toBe(120);
+  expect(saved.docs.find(d => d.id === 'old-0')!.data().name).toBe('Edited');
 });

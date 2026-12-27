@@ -115,7 +115,7 @@ describe('converting old data', () => {
     expect(customExercises.map(e => e.name)).toEqual(['Archer Pull-up']);
     expect(report).toEqual({
       workouts: 2, setsBefore: 10, setsAfter: 9, zeroRepSetsRemoved: 1,
-      possibleDoubles: [{ workoutId: 'a', date: '2026-03-05', exercise: 'Bench Press', sets: 4 }],
+      possibleDoubles: [{ workoutId: 'a', date: '2026-03-05', exerciseId: 'bench-press', exercise: 'Bench Press', sets: 4 }],
       checkDumbbellWeights: ['Hammer Curl'], deletedExerciseIds: ['gone'], unreadableWorkoutIds: ['c'],
     });
   });

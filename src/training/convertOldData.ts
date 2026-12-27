@@ -14,7 +14,7 @@ export interface ConversionResult {
     /** Sets saved with 0 reps, the old way to "remove" a set. */
     zeroRepSetsRemoved: number;
     /** Possible accidental double saves. Kept, for the user to check. */
-    possibleDoubles: { workoutId: string; date: string; exercise: string; sets: number }[];
+    possibleDoubles: { workoutId: string; date: string; exerciseId: string; exercise: string; sets: number }[];
     /** Dumbbell exercises, where the old app never said if the weight was for one or both. */
     checkDumbbellWeights: string[];
     /** Sets whose exercise was deleted in the old app. */
@@ -28,6 +28,10 @@ type OldSession = Omit<WorkoutSession, 'sets'> & { sets: string | WorkoutSet[] }
 const NEW_RUN_TYPES: Record<NonNullable<WorkoutSet['runType']>, RunType> = {
   'Zone 2': 'Easy', Recovery: 'Easy', 'Fast Run': 'Tempo', Interval: 'Interval',
 };
+
+/** An empty number field was saved as null by the old app. */
+const withoutNull = <T extends object>(value: T): T =>
+  withoutUndefined(Object.fromEntries(Object.entries(value).map(([k, v]) => [k, v ?? undefined])) as T);
 
 const sameSet = (a: LoggedSet, b: LoggedSet) =>
   a.weight === b.weight && a.reps === b.reps && a.rpe === b.rpe && a.setType === b.setType;
@@ -74,6 +78,7 @@ export function convertOldData(old: {
     try {
       const parsed = typeof session.sets === 'string' ? JSON.parse(session.sets) : session.sets;
       if (!Array.isArray(parsed)) throw new Error('sets is not a list');
+      if (typeof session.timestamp !== 'number' || Number.isNaN(new Date(session.timestamp).getTime())) throw new Error('no date');
       oldSets = parsed;
     } catch {
       report.unreadableWorkoutIds.push(session.id);
@@ -87,7 +92,7 @@ export function convertOldData(old: {
     const sets = kept.map((s): LoggedSet => {
       const exerciseId = mapId(s.exerciseId);
       if (getLibraryExercise(exerciseId)?.load === 'per-hand') dumbbell.add(nameOf(exerciseId));
-      return withoutUndefined({
+      return withoutNull({
         id: s.id, exerciseId, setType: s.setType, weight: s.weight, reps: s.reps, rpe: s.rpe,
         distanceKm: s.distance, minutes: s.time, calories: s.calories, elevationM: s.elevation, 
         runType: s.runType ? NEW_RUN_TYPES[s.runType] : undefined,
@@ -99,7 +104,7 @@ export function convertOldData(old: {
     for (const exerciseId of new Set(sets.map(s => s.exerciseId))) {
       const own = sets.filter(s => s.exerciseId === exerciseId && s.reps !== undefined);
       if (looksDoubled(own)) {
-        report.possibleDoubles.push({ workoutId: session.id, date, exercise: nameOf(exerciseId), sets: own.length });
+        report.possibleDoubles.push({ workoutId: session.id, date, exerciseId, exercise: nameOf(exerciseId), sets: own.length });
       }
     }
 
@@ -111,7 +116,7 @@ export function convertOldData(old: {
       createdAt: session.endTime ?? session.timestamp,
       planId: session.templateId || undefined,
       sets,
-      old: withoutUndefined({
+      old: withoutNull({
         sleepHours: session.sleepHours, readiness: session.readiness,
         prePainLevel: session.prePainLevel, postPainLevel: session.postPainLevel,
         fatigue: session.subjectiveFatigue,

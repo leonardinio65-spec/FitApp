@@ -35,7 +35,8 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - Weights are stored in kg. Convert to lb only for display and typing.
 - New run types are Easy, Long, Interval and Tempo (`workout.ts`). The old types in `src/types.ts` are only for the old screens and conversion.
 - Unfinished in logging: weights in lb, creating own exercises, managing plans, the five-tab navigation.
-- Unfinished: own exercises from old data need a load type and muscles before they can be imported.
+- `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
+- Unfinished: the screens for sign-in, setup, settings and import (designed, waiting for the owner's OK).
 
 ## Known bugs in the current screens
 - `firestore.rules` rejects `bodyWeight`, so new profiles fail to save and starter exercises are rewritten at every load.

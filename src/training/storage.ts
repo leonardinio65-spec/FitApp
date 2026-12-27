@@ -1,5 +1,6 @@
-import { collection, deleteDoc, doc, Firestore, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, Firestore, getDocsFromServer, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { Draft } from './draft';
+import type { ImportData } from './importBackup';
 import { byNewest, Workout } from './workout';
 
 /*
@@ -22,6 +23,46 @@ export const watchWorkouts = (
   snapshot => onChange(snapshot.docs.map(d => d.data() as Workout).sort(byNewest)),
   onError,
 );
+
+const BATCH_SIZE = 50;
+
+/**
+ * Saves imported data. What already exists is left alone, so running it again finishes a stopped import
+ * without making copies or overwriting changes made since. Returns the counts found on the server afterwards.
+ */
+export async function importData(
+  db: Firestore, uid: string, data: ImportData, onProgress: (savedWorkouts: number) => void = () => {},
+): Promise<{ added: number; alreadyThere: number; missing: number }> {
+  const idsOf = async (name: string) =>
+    new Set((await getDocsFromServer(collection(db, 'users', uid, name))).docs.map(d => d.id));
+
+  const save = async (name: string, items: { id: string }[], onSaved: (count: number) => void = () => {}) => {
+    const existing = await idsOf(name);
+    const fresh = items.filter(i => !existing.has(i.id));
+    let count = items.length - fresh.length;
+    onSaved(count);
+    for (let i = 0; i < fresh.length; i += BATCH_SIZE) {
+      const part = fresh.slice(i, i + BATCH_SIZE);
+      const batch = writeBatch(db);
+      part.forEach(item => batch.set(doc(db, 'users', uid, name, item.id), item));
+      await batch.commit();
+      onSaved(count += part.length);
+    }
+    return fresh.length;
+  };
+
+  // Exercises first: a stopped import must not leave workouts whose exercises are unknown.
+  await save('exercises', data.exercises);
+  await save('plans', data.plans);
+  const added = await save('workouts', data.workouts, onProgress);
+
+  const saved = await idsOf('workouts');
+  return {
+    added,
+    alreadyThere: data.workouts.length - added,
+    missing: data.workouts.filter(w => !saved.has(w.id)).length,
+  };
+}
 
 // An unfinished workout stays on this device, through tab switches and reloads, until it is saved.
 const draftKey = (uid: string) => `fitapp_draft_v1_${uid}`;

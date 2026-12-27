@@ -1,0 +1,93 @@
+import { Exercise, WorkoutTemplate } from '../types';
+import type { Backup } from './backup';
+import { ConversionResult, convertOldData } from './convertOldData';
+import { getLibraryExercise } from './exerciseLibrary';
+import { CustomExercise, Plan, Workout } from './workout';
+
+/** The conversion and its report, before the questions are answered. Nothing is saved yet. */
+export interface ImportPreview extends ConversionResult {
+  /** Sets in a workout that was started but never saved in the old app. They are not imported. */
+  unfinishedSets: number;
+}
+
+export type ExerciseAnswer = { sameAs: string } | Pick<CustomExercise, 'group' | 'load' | 'main' | 'helpers'>;
+
+export interface ImportAnswers {
+  /** For possibleDoubles: leave out the second copy. */
+  removeDoubles: boolean;
+  /** For checkDumbbellWeights: 'both' means the old numbers were for two dumbbells together. */
+  dumbbellWeights: 'one' | 'both';
+  /** One answer for each exercise in customExercises, by id. */
+  exercises: Record<string, ExerciseAnswer>;
+}
+
+export interface ImportData {
+  workouts: Workout[];
+  plans: Plan[];
+  exercises: CustomExercise[];
+}
+
+/** Null when the text isn't a backup from the old app. */
+export function readBackup(text: string): ImportPreview | null {
+  let backup: Backup;
+  try {
+    backup = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const lists = [backup?.exercises, backup?.templates, backup?.sessions];
+  if (backup?.app !== 'ProTracker' || backup.version !== 1 || !lists.every(Array.isArray)) return null;
+
+  const unfinished = (backup.unfinishedWorkout as { sets?: unknown } | null)?.sets;
+  return {
+    ...convertOldData({
+      exercises: backup.exercises as unknown as Exercise[],
+      templates: backup.templates as unknown as WorkoutTemplate[],
+      sessions: backup.sessions as unknown as Parameters<typeof convertOldData>[0]['sessions'],
+    }),
+    unfinishedSets: Array.isArray(unfinished) ? unfinished.length : 0,
+  };
+}
+
+/** Throws when an exercise has no usable answer, because its numbers would be wrong. */
+export function applyAnswers(preview: ImportPreview, answers: ImportAnswers): ImportData {
+  const newId = new Map<string, string>();
+  const exercises: CustomExercise[] = [];
+  for (const { id, name } of preview.customExercises) {
+    const answer = answers.exercises[id];
+    if (!answer) throw new Error(`No answer for exercise ${name}`);
+    if ('sameAs' in answer) {
+      if (!getLibraryExercise(answer.sameAs)) throw new Error(`Unknown exercise ${answer.sameAs}`);
+      newId.set(id, answer.sameAs);
+    } else {
+      const { group, load, main, helpers } = answer;
+      if (load !== 'run' && main.length === 0) throw new Error(`No main muscle for exercise ${name}`);
+      exercises.push({ id, name, group, load, main, helpers });
+    }
+  }
+  const mapId = (id: string) => newId.get(id) ?? id;
+  const isPerHand = (id: string) => (getLibraryExercise(id) ?? exercises.find(e => e.id === id))?.load === 'per-hand';
+
+  const workouts = preview.workouts.map(workout => {
+    const copies = new Set<string>();
+    if (answers.removeDoubles) {
+      for (const double of preview.report.possibleDoubles.filter(d => d.workoutId === workout.id)) {
+        const own = workout.sets.filter(s => s.exerciseId === double.exerciseId && s.reps !== undefined);
+        own.slice(own.length / 2).forEach(s => copies.add(s.id));
+      }
+    }
+    const sets = workout.sets.filter(s => !copies.has(s.id)).map(s => {
+      const exerciseId = mapId(s.exerciseId);
+      const halve = answers.dumbbellWeights === 'both' && s.weight !== undefined && isPerHand(exerciseId);
+      return { ...s, exerciseId, ...(halve && { weight: s.weight! / 2 }) };
+    });
+    return { ...workout, sets };
+  });
+
+  const plans = preview.plans.map(plan => ({
+    ...plan,
+    items: [...new Set(plan.items.map(i => mapId(i.exerciseId)))].map(exerciseId => ({ exerciseId, sets: [] })),
+  }));
+
+  return { workouts, plans, exercises };
+}

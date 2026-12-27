@@ -107,14 +107,6 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
             const kindLook = { Work: 'border-line', 'Warm-up': 'border-line text-dim', Failure: 'border-second text-second' }[set.setType];
             return (
               <div key={set.id} className="flex flex-col gap-1.5">
-                {isRun && (
-                  <div role="group" aria-label={`${label}, run type`} className="grid grid-cols-4 gap-1.5">
-                    {RUN_TYPES.map(t => (
-                      <Choice key={t} on={set.runType === t} className="rounded-[0.625rem] text-sm"
-                        onClick={() => actions.updateSet(set.id, { runType: set.runType === t ? undefined : t })}>{t}</Choice>
-                    ))}
-                  </div>
-                )}
                 {isRun && header}
                 <div className={`grid ${columns} items-center gap-1.5`}>
                   <button type="button" aria-label={`${label}: ${kind}. Tap to change the type`}
@@ -134,6 +126,14 @@ export function ExerciseCard({ exercise, info, name, lastSets, open, isFirst, is
                   <p id={`set-${set.id}-error`} role="alert" className="ml-[3.125rem] text-sm font-semibold text-danger">
                     {errors.map(e => <span key={e.field} className="block">{e.message}</span>)}
                   </p>
+                )}
+                {isRun && (
+                  <div role="group" aria-label={`${label}, run type`} className="grid grid-cols-4 gap-1.5">
+                    {RUN_TYPES.map(t => (
+                      <Choice key={t} on={set.runType === t} className="rounded-[0.625rem] text-sm"
+                        onClick={() => actions.updateSet(set.id, { runType: set.runType === t ? undefined : t })}>{t}</Choice>
+                    ))}
+                  </div>
                 )}
                 {isRun && <Pace set={set} />}
                 {isRun && more && (
