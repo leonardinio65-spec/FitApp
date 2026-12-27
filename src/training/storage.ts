@@ -195,7 +195,7 @@ export function loadDraft(uid: string): Draft | null {
 }
 
 // The answers of the first setup stay here too, so it continues at the same step.
-const setupKey = (uid: string) => `fitapp_setup_v1_${uid}`;
+const setupKey = (uid: string) => `fitapp_setup_v2_${uid}`;
 export const keepSetup = (uid: string, answers: SetupAnswers) => keep(setupKey(uid), answers);
 export const clearSetup = (uid: string) => clear(setupKey(uid));
 

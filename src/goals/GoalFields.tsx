@@ -5,7 +5,7 @@ import { addDays } from '../training/bodyWeight';
 import { changeMeasure, editGoal, exercisesFor, finishGoal, GoalForm, isSameMeasure } from '../training/goalForm';
 import { GoalSource, progressOf, weeksUntil } from '../training/goals';
 import { Goal } from '../training/workout';
-import { describeChange, UNITS } from './goalText';
+import { describeChange, unitOf } from './goalText';
 
 const DISTANCES = ['5', '10'];
 
@@ -14,7 +14,7 @@ export function withMeasure(form: GoalForm, change: Partial<GoalForm>, goals: Go
   const saved = goals.find(g => g.id === form.id);
   const next = changeMeasure(form, change, source);
   // Back to what was saved, so its own start counts again.
-  return saved && isSameMeasure(next, saved) ? { ...next, start: editGoal(saved).start } : next;
+  return saved && isSameMeasure(next, saved) ? { ...next, start: editGoal(saved, form.unit).start, startKg: editGoal(saved, form.unit).startKg } : next;
 }
 
 /** The fields that belong to the chosen type of goal. The goal form and the first setup share them. */
@@ -31,7 +31,7 @@ export function GoalFields({ form, goals, source, today, onChange }: {
   const set = (change: Partial<GoalForm>) => onChange({ ...form, ...change });
   const measure = (change: Partial<GoalForm>) => onChange(withMeasure(form, change, goals, source));
 
-  const inUnit = type === 'run-time' ? ', minutes' : type ? `, in ${UNITS[type]}` : '';
+  const inUnit = type === 'run-time' ? ', minutes' : type ? `, in ${unitOf(type, form.unit)}` : '';
   const hint = continues ? 'Your progress is counted from the start.'
     : changeMeasure(form, {}, source).start === '' ? 'You have no result for this yet, so enter where you are now.'
     : `Filled in from your ${type === 'body-weight' ? '7-day average' : 'best result'}. You can change it.`;
@@ -73,7 +73,7 @@ export function GoalFields({ form, goals, source, today, onChange }: {
       <p className="text-[0.9375rem] text-dim">{hint}</p>
       {field('Until', <input type="date" min={addDays(today, 1)} value={form.endDate} onChange={e => set({ endDate: e.target.value })} className={`${FIELD} h-13! min-w-0`} />)}
       {perWeek !== null && goal && 'endDate' in goal && (
-        <p className="font-semibold">{form.id ? 'From today, that is' : 'That is'} about {describeChange(goal.type, perWeek)} per week for {plural(weeksUntil(goal.endDate, today), 'week')}.</p>
+        <p className="font-semibold">{form.id ? 'From today, that is' : 'That is'} about {describeChange(goal.type, perWeek, form.unit)} per week for {plural(weeksUntil(goal.endDate, today), 'week')}.</p>
       )}
     </>
   );

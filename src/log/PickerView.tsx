@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUnit } from '../app/unit';
 import { MuscleGroup } from '../types';
 import { Catalog, CatalogExercise, recentExercises, searchExercises } from '../training/catalog';
 import { lastSetsOf } from '../training/draft';
@@ -17,6 +18,7 @@ export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel,
   onCancel: () => void;
   onNewExercise: () => void;
 }) {
+  const unit = useUnit();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<MuscleGroup | 'All'>('All');
 
@@ -34,7 +36,7 @@ export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel,
             <span className="font-bold">{e.name}</span>
             <span className="text-sm text-dim">{usedIds.includes(e.id) && 'Already in this workout. '}{e.main.join(', ') || 'Distance and time'}</span>
           </span>
-          <span className="max-w-[45%] text-right text-sm text-dim">{last.length > 0 ? describeSets(e.load, last) : 'Not done yet'}</span>
+          <span className="max-w-[45%] text-right text-sm text-dim">{last.length > 0 ? describeSets(e.load, last, unit) : 'Not done yet'}</span>
         </button>
       </li>
     );

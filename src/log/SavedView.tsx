@@ -1,3 +1,4 @@
+import { useUnit } from '../app/unit';
 import { setsPerMuscle } from '../training/calculations';
 import { Catalog } from '../training/catalog';
 import { newRecords } from '../training/records';
@@ -13,6 +14,7 @@ export function SavedView({ workout, workouts, catalog, today, onEdit, onDone }:
   onEdit: () => void;
   onDone: () => void;
 }) {
+  const unit = useUnit();
   const facts = [
     [countWorkSets(workout), 'work sets'],
     [workout.durationMin ?? '–', 'minutes'],
@@ -39,7 +41,7 @@ export function SavedView({ workout, workouts, catalog, today, onEdit, onDone }:
           ))}
         </dl>
         {newRecords(workout, workouts, catalog.loadOf).map(r => {
-          const text = describeRecord(r);
+          const text = describeRecord(r, unit);
           return (
             <div key={r.exerciseId} className="flex flex-col gap-0.5 rounded-2xl border-2 border-main px-4 py-3.5">
               <span className="font-semibold text-main">New record</span>

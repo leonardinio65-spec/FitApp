@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { LoadType } from './exerciseLibrary';
-import { addExercise, Draft, Issue, LIMITS, newDraft, newExercise, parseNumber, repeatWorkout, suggestSet } from './draft';
+import { addExercise, Draft, Issue, newDraft, newExercise, readField, repeatWorkout, suggestSet } from './draft';
 import { Plan, PlannedSet, withoutUndefined, Workout } from './workout';
 
 /*
@@ -39,9 +39,9 @@ export function finishPlan(draft: Draft, loadOf: (id: string) => LoadType | unde
       const values: Partial<Record<(typeof PLANNED_FIELDS)[number], number>> = {};
       for (const field of PLANNED_FIELDS) {
         if (!row[field].trim()) continue;
-        const n = parseNumber(row[field]);
-        if (Number.isNaN(n) || !LIMITS[field].ok(n)) issues.push({ exerciseKey: key, setId: row.id, field, message: LIMITS[field].message });
-        else values[field] = n;
+        const { value, message } = readField(row, field, draft.unit);
+        if (message) issues.push({ exerciseKey: key, setId: row.id, field, message });
+        else values[field] = value;
       }
       return withoutUndefined({ setType: row.setType, runType: loadOf(exerciseId) === 'run' ? row.runType : undefined, ...values });
     });

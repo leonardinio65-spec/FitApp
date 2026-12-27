@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Route } from '../app/route';
 import { AppActions } from '../app/types';
+import { useUnit } from '../app/unit';
 import { describeRecord, fieldsOf, formatDay, formatMinutes, formatNumber, formatPace, MONTHS, plural } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { AskDialog, BackTo, BottomBar, Button, CARD, Choice, FIELD, Icon, PAGE, TITLE, Toast, WIDE } from '../log/ui';
@@ -8,6 +9,7 @@ import { Catalog, searchExercises } from '../training/catalog';
 import { newRecords } from '../training/records';
 import { confirmed } from '../training/storage';
 import { isRun, summarise } from '../training/summary';
+import { showWeight } from '../training/units';
 import { LoggedSet, Workout } from '../training/workout';
 import { Calendar, GymMark, RunMark } from './Calendar';
 
@@ -157,6 +159,7 @@ function WorkoutList({ workouts, catalog, today, onOpen, onLog }: Props & { onOp
 function WorkoutPage({ workout, workouts, catalog, onOpenExercise, onEdit, onRepeat, onSaveAsPlan, onBack, onDelete }: Props & {
   workout: Workout; onBack: () => void; onDelete: () => void;
 }) {
+  const unit = useUnit();
   const { hasGym, workSets, km, minutes } = summarise(workout, catalog);
   const records = newRecords(workout, workouts, catalog.loadOf);
   const hardness = [workout.hardness === undefined ? '–' : `${workout.hardness}/10`, 'hardness'];
@@ -184,7 +187,7 @@ function WorkoutPage({ workout, workouts, catalog, onOpenExercise, onEdit, onRep
           <section className="flex flex-col gap-2 rounded-2xl border-2 border-main px-4 py-3">
             <h2 className="font-bold text-main">{records.length > 1 ? `${records.length} records` : 'Record'}</h2>
             {records.map(r => {
-              const text = describeRecord(r);
+              const text = describeRecord(r, unit);
               return <p key={r.exerciseId} className="flex flex-col"><b>{catalog.nameOf(r.exerciseId)}, {text.now}</b><span className="text-sm text-dim">{text.before}</span></p>;
             })}
           </section>
@@ -207,9 +210,10 @@ function WorkoutPage({ workout, workouts, catalog, onOpenExercise, onEdit, onRep
 }
 
 function SetTable({ sets, id, catalog, onOpen }: { sets: LoggedSet[]; id: string; catalog: Catalog; onOpen: () => void }) {
+  const unit = useUnit();
   const run = isRun(sets[0], catalog);
   const load = catalog.loadOf(id) ?? (run ? 'run' : undefined);
-  const { a, b, labelA, labelB } = fieldsOf(load);
+  const { a, b, labelA, labelB } = fieldsOf(load, unit);
   const hasRpe = sets.some(s => s.rpe !== undefined);
   let number = 0;
   return (
@@ -229,7 +233,7 @@ function SetTable({ sets, id, catalog, onOpen }: { sets: LoggedSet[]; id: string
             return (
               <tr key={s.id} className="border-t border-line">
                 <td className={`py-2 font-semibold ${s.setType === 'Warm-up' ? 'text-dim' : ''}`}>{tag}</td>
-                <td className="font-bold">{s[a] || '–'}</td>
+                <td className="font-bold">{(a === 'weight' && s.weight ? showWeight(s.weight, unit) : s[a]) || '–'}</td>
                 <td className="font-bold">{run && s.minutes ? formatMinutes(s.minutes) : amount ?? '–'}</td>
                 {hasRpe && <td>{s.rpe ?? '–'}</td>}
               </tr>

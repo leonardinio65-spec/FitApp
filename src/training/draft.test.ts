@@ -87,13 +87,13 @@ describe('editing', () => {
   });
 
   it('reads the typing shortcut', () => {
-    const read = (text: string, load = 'total' as const) => parseSetsShortcut(text, load)?.map(s => [s.reps, s.weight]);
+    const read = (text: string, load = 'total' as const) => parseSetsShortcut(text, load, 'kg')?.map(s => [s.reps, s.weight]);
     expect(read('3 × 8 × 60 kg')).toEqual([['8', '60'], ['8', '60'], ['8', '60']]);
     expect(read('2x5x62,5')).toEqual([['5', '62.5'], ['5', '62.5']]);
     expect(read('1 X 12')).toEqual([['12', '']]);
-    expect(parseSetsShortcut('2x45', 'time')?.map(s => [s.seconds, s.reps])).toEqual([['45', ''], ['45', '']]);
+    expect(parseSetsShortcut('2x45', 'time', 'kg')?.map(s => [s.seconds, s.reps])).toEqual([['45', ''], ['45', '']]);
     for (const bad of ['', '8', '0x8', '3x0', '99x8', '3x8x60 lb', 'three']) expect(read(bad), bad).toBeUndefined();
-    expect(parseSetsShortcut('3x8', 'run')).toBeNull();
+    expect(parseSetsShortcut('3x8', 'run', 'kg')).toBeNull();
   });
 });
 

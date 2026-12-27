@@ -1,3 +1,4 @@
+import { useUnit } from '../app/unit';
 import { fieldsOf } from '../log/format';
 import { Message } from '../log/hooks';
 import { BackTo, BottomBar, Button, CARD, Choice, FIELD, Icon, PAGE, TITLE, WIDE } from '../log/ui';
@@ -5,6 +6,7 @@ import { Catalog } from '../training/catalog';
 import {
   addSet, Draft, DraftSet, Issue, lastSetsOf, moveExercise, NumberField, Removed, removeExercise, removeSet, undoRemove, updateSet,
 } from '../training/draft';
+import { showWeight } from '../training/units';
 import { RunType, Workout } from '../training/workout';
 
 const RUN_TYPES: RunType[] = ['Easy', 'Long', 'Interval', 'Tempo'];
@@ -23,6 +25,7 @@ export function PlanEditor({ draft, isNew, workouts, catalog, today, saving, iss
   onAdd: () => void;
   onSave: () => void;
 }) {
+  const unit = useUnit();
   const nameIssue = issues.find(i => i.field === 'name');
   const remove = (text: string, { draft: next, removed }: { draft: Draft; removed: Removed | null }) => {
     if (!removed) return;
@@ -49,7 +52,7 @@ export function PlanEditor({ draft, isNew, workouts, catalog, today, saving, iss
             const name = catalog.nameOf(e.exerciseId);
             const load = catalog.loadOf(e.exerciseId);
             const isRun = load === 'run';
-            const { a, b, labelA, labelB } = fieldsOf(load);
+            const { a, b, labelA, labelB } = fieldsOf(load, unit);
             const lastSets = lastSetsOf(workouts, e.exerciseId, today);
             const lastWarmUps = lastSets.filter(s => s.setType === 'Warm-up');
             const lastWork = lastSets.filter(s => s.setType !== 'Warm-up');
@@ -87,7 +90,7 @@ export function PlanEditor({ draft, isNew, workouts, catalog, today, saving, iss
                         <button type="button" aria-label={`${label}: ${warmUp ? 'warm-up' : 'work set'}. Tap to change the type`}
                           onClick={() => onChange(d => updateSet(d, e.key, set.id, { setType: warmUp ? 'Work' : 'Warm-up' }))}
                           className={`h-12 rounded-[0.625rem] border-[1.5px] border-dashed border-line font-bold ${warmUp ? 'text-dim' : ''}`}>{warmUp ? 'W' : number}</button>
-                        {input(set, a, `${label}, ${labelA}`, last ? String(last) : undefined)}
+                        {input(set, a, `${label}, ${labelA}`, last ? showWeight(last, unit) : undefined)}
                         {!isRun && input(set, b, `${label}, ${labelB}`)}
                         <Button look="icon" className="text-dim" aria-label={`Delete ${label}`} onClick={() => remove('Set deleted', removeSet(draft, e.key, set.id))}><Icon name="bin" /></Button>
                       </div>

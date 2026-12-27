@@ -11,27 +11,30 @@ export interface NewRecord {
   weight?: number;
 }
 
+/** A set typed again in the other unit can differ by up to 0.05 kg. That is the same weight, not a record. */
+const SAME_KG = 0.05;
+
 const max = (values: number[]) => (values.length > 0 ? Math.max(...values) : 0);
 
 function compare(exerciseId: string, load: LoadType, now: LoggedSet[], past: LoggedSet[]): NewRecord | null {
-  const better = (kind: NewRecord['kind'], value: (s: LoggedSet) => number): NewRecord | null => {
+  const better = (kind: NewRecord['kind'], value: (s: LoggedSet) => number, margin = 0): NewRecord | null => {
     const [a, b] = [max(now.map(value)), max(past.map(value))];
-    return a > b ? { exerciseId, kind, now: a, before: b } : null;
+    return a > b + margin ? { exerciseId, kind, now: a, before: b } : null;
   };
   const weight = (s: LoggedSet) => s.weight ?? 0;
   const reps = (s: LoggedSet) => s.reps ?? 0;
 
-  if (load === 'added') return better('added-weight', weight) ?? better('reps', s => (weight(s) === 0 ? reps(s) : 0));
+  if (load === 'added') return better('added-weight', weight, SAME_KG) ?? better('reps', s => (weight(s) === 0 ? reps(s) : 0));
   if (load === 'time') return better('time', s => s.seconds ?? 0);
   if (load !== 'total' && load !== 'per-hand' && load !== 'machine') return null;
 
-  const heaviest = better('weight', weight);
+  const heaviest = better('weight', weight, SAME_KG);
   if (heaviest) return heaviest;
 
   // A weight counts only if it was used before, and more reps with a heavier weight beat it.
   const atWeight = now
-    .filter(s => past.some(p => weight(p) === weight(s)))
-    .map(s => ({ weight: weight(s), now: reps(s), before: max(past.filter(p => weight(p) >= weight(s)).map(reps)) }))
+    .filter(s => past.some(p => Math.abs(weight(p) - weight(s)) <= SAME_KG))
+    .map(s => ({ weight: weight(s), now: reps(s), before: max(past.filter(p => weight(p) >= weight(s) - SAME_KG).map(reps)) }))
     .filter(r => r.now > r.before)
     .sort((a, b) => b.weight - a.weight || b.now - a.now)[0];
   if (atWeight) return { exerciseId, kind: 'reps-at-weight', ...atWeight };

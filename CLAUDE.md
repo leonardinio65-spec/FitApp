@@ -36,7 +36,8 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - `firestore.new.rules` is for the new Firebase project only. `firestore.rules` belongs to the old database.
 - Only people on the guest list can use the new database: documents `guests/{email in lower case}`, added by hand in the Firebase console. Never put real addresses in this repository.
 - RPE, failure and run time are never copied from an earlier training, because they are results of that day.
-- Weights are stored in kg. Convert to lb only for display and typing.
+- Weights are stored in kg. Convert to lb only for display and typing, with `src/training/units.ts`. Screens get the unit from `useUnit()`.
+- A filled-in weight keeps its exact kg (`weightKg`, `startKg`, `targetKg`) until it is retyped, because the shown number is rounded. Drafts and goal forms know their own unit (`draftIn`, `goalFormIn`). A difference of up to 0.05 kg is not a record. Preview: `?lb`.
 - New run types are Easy, Long, Interval and Tempo (`workout.ts`). The old types in `src/types.ts` are only for the old screens and conversion.
 - All tabs stay mounted, so typed data survives a tab change. `src/app/route.ts` puts each screen in the browser history for the phone's Back button.
 - Plans are edited as a `Draft` (`src/training/plan.ts`), so they share the logging logic. An empty weight in a plan is filled in from the last training.
@@ -47,13 +48,12 @@ The developer specification (screens, behaviour, build order, acceptance checks)
 - The weekly km target is the open weekly goal, otherwise `profile.weeklyKmTarget` (`weeklyKmTarget` in `goals.ts`). Only one weekly goal can be open.
 - Home shows only what exists. Targets show once the profile has them (preview: `?targets`, `?nogoals`).
 - Weekly numbers, muscle levels and runs come from `src/training/summary.ts`. One workout counts as one run, and pace uses only the timed sets of one run type.
-- Unfinished in logging: weights in lb.
 - `importBackup.ts` turns an old backup and the user's answers into new data, and `importData` in `storage.ts` saves it. Existing workouts are never overwritten. The old body weight is not imported, because the old app often fell back to 75 kg.
 - Settings (`src/settings/`) open from the person button on Home and belong to the Home tab. "No target" for weekly km is saved as 0.
 - First setup (`src/account/SetupScreen.tsx`, rules in `src/training/setup.ts`): shown when `setupDone` is false and there are no workouts. Answers stay on the device until the end and are then saved together. Preview: `?setup`.
 - Deleting an account asks for the Google sign-in again before anything is deleted, then deletes the data, the profile and the sign-in. The guest list entry stays.
 - "Download my data" (`ownBackup.ts`) is the new format, version 2. `backup.ts` is the old format.
-- The owner approved the whole design and asked for it to be built. Unfinished: lb (then also the unit question in setup and settings) and import.
+- The owner approved the whole design and asked for it to be built. Unfinished: the import screens.
 
 ## Checks
 `npm run lint`, `npm test`, `npm run build`. After changing rules or storage: `npm run test:rules` (needs Java; uses a local practice database).

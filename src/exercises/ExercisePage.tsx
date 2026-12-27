@@ -1,22 +1,24 @@
 import { useMemo, useState } from 'react';
+import { useUnit } from '../app/unit';
 import { BodyMap } from '../charts/BodyMap';
 import { ChartCard } from '../charts/ChartCard';
-import { describeSets, formatDay, formatNumber } from '../log/format';
+import { describeSets, formatDay } from '../log/format';
 import { BackTo, Button, CARD, PAGE, TITLE, WIDE } from '../log/ui';
 import { CatalogExercise } from '../training/catalog';
 import { LoadType } from '../training/exerciseLibrary';
 import { bestResults, daysOf, ExerciseDay, kindsOf, ResultKind, topSet } from '../training/results';
+import { fromKg, showWeight, Unit } from '../training/units';
 import { LoggedSet, Workout } from '../training/workout';
 import { LOAD_TEXT } from './ExerciseForm';
 import { OwnMark } from './ExercisesScreen';
 
-const KINDS: Record<ResultKind, { record: string; chart: string; unit: string; prefix?: string; empty: string; info: { plain: string; formula: string; source: string } }> = {
+const KINDS: Record<ResultKind, { record: string; chart: string; /** Weights use the unit of the user. */ unit: 'weight' | 'reps' | 'sec'; prefix?: string; empty: string; info: { plain: string; formula: string; source: string } }> = {
   weight: {
-    record: 'Heaviest weight', chart: 'Best set', unit: 'kg', empty: 'No results yet.',
-    info: { plain: 'The heaviest work set of each training day.', formula: 'Highest kg among work and failure sets', source: 'A fact from your log, not an estimate.' },
+    record: 'Heaviest weight', chart: 'Best set', unit: 'weight', empty: 'No results yet.',
+    info: { plain: 'The heaviest work set of each training day.', formula: 'Highest weight among work and failure sets', source: 'A fact from your log, not an estimate.' },
   },
   'estimated-max': {
-    record: 'Best estimated maximum', chart: 'Estimated maximum', unit: 'kg', prefix: '≈ ',
+    record: 'Best estimated maximum', chart: 'Estimated maximum', unit: 'weight', prefix: '≈ ',
     empty: 'No estimate. It needs a set with RPE, and at most 10 reps counting the reps you had left.',
     info: {
       plain: 'What you could probably lift once. It is a guess, so small ups and downs mean little.',
@@ -29,8 +31,8 @@ const KINDS: Record<ResultKind, { record: string; chart: string; unit: string; p
     info: { plain: 'The most reps in one set without added weight.', formula: 'Highest reps among work and failure sets', source: 'A fact from your log. Assisted sets don’t count.' },
   },
   'added-weight': {
-    record: 'Most added weight', chart: 'Most added weight', unit: 'kg', prefix: '+', empty: 'No sets with added weight yet.',
-    info: { plain: 'The most added weight in one set.', formula: 'Highest + kg among work and failure sets', source: 'A fact from your log, shown apart from reps because the two can’t be compared.' },
+    record: 'Most added weight', chart: 'Most added weight', unit: 'weight', prefix: '+', empty: 'No sets with added weight yet.',
+    info: { plain: 'The most added weight in one set.', formula: 'Highest added weight among work and failure sets', source: 'A fact from your log, shown apart from reps because the two can’t be compared.' },
   },
   time: {
     record: 'Longest time', chart: 'Longest time', unit: 'sec', empty: 'No results yet.',
@@ -38,26 +40,34 @@ const KINDS: Record<ResultKind, { record: string; chart: string; unit: string; p
   },
 };
 
-function describeTop(kind: ResultKind, value: number, set: LoggedSet) {
+/** The best value as a number in the user's unit. Estimates have one decimal, because they aren't more exact than that. */
+function shownValue(kind: ResultKind, value: number, unit: Unit) {
+  if (kind === 'estimated-max') return Math.round(fromKg(value, unit) * 10) / 10;
+  return KINDS[kind].unit === 'weight' ? Number(showWeight(value, unit)) : value;
+}
+
+function describeTop(kind: ResultKind, value: number, set: LoggedSet, unit: Unit) {
+  const weight = `${showWeight(set.weight ?? 0, unit)} ${unit}`;
   switch (kind) {
     case 'reps': return `${set.reps} reps`;
-    case 'added-weight': return `+${set.weight} kg × ${set.reps}`;
+    case 'added-weight': return `+${weight} × ${set.reps}`;
     case 'time': return `${set.seconds} sec`;
-    case 'estimated-max': return `about ${formatNumber(value)} kg, from ${set.weight} kg × ${set.reps}, ${set.rpe === undefined ? 'to failure' : `RPE ${set.rpe}`}`;
-    case 'weight': return `${set.weight} kg × ${set.reps}`;
+    case 'estimated-max': return `about ${shownValue(kind, value, unit)} ${unit}, from ${weight} × ${set.reps}, ${set.rpe === undefined ? 'to failure' : `RPE ${set.rpe}`}`;
+    case 'weight': return `${weight} × ${set.reps}`;
   }
 }
 
 /** One chart for each kind of result that makes sense for the exercise. */
 export function StrengthCharts({ days, load, today }: { days: ExerciseDay[]; load: LoadType; today: string }) {
+  const unit = useUnit();
   return kindsOf(load).map(kind => {
     const points = days.flatMap(({ workout, sets }) => {
       const top = topSet(sets, load, kind);
-      return top ? [{ day: workout.date, value: top.value, text: `${formatDay(workout.date, today)}: ${describeTop(kind, top.value, top.set)}` }] : [];
+      return top ? [{ day: workout.date, value: shownValue(kind, top.value, unit), text: `${formatDay(workout.date, today)}: ${describeTop(kind, top.value, top.set, unit)}` }] : [];
     });
-    const { chart, unit, prefix, empty, info } = KINDS[kind];
+    const { chart, unit: measuredIn, prefix, empty, info } = KINDS[kind];
     const last = points.at(-1);
-    return <ChartCard key={kind} title={chart} points={points} unit={unit} prefix={prefix} estimate={kind === 'estimated-max'} empty={empty} info={info} latest={last ? `Last time, ${formatDay(last.day, today)}` : ''} />;
+    return <ChartCard key={kind} title={chart} points={points} format={String} unit={measuredIn === 'weight' ? unit : measuredIn} prefix={prefix} estimate={kind === 'estimated-max'} empty={empty} info={info} latest={last ? `Last time, ${formatDay(last.day, today)}` : ''} />;
   });
 }
 
@@ -75,6 +85,7 @@ export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBac
   onHide: (away: boolean) => void;
   onOpenWorkout: (id: string) => void;
 }) {
+  const unit = useUnit();
   const [allDays, setAllDays] = useState(false);
   const { load, main, helpers } = exercise;
   const days = useMemo(() => daysOf(workouts, exercise.id), [workouts, exercise.id]);
@@ -122,7 +133,7 @@ export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBac
             {best.map(r => (
               <div key={r.kind} className="flex items-center justify-between gap-3 border-t border-line py-2">
                 <span className="flex flex-col"><span className="font-semibold">{KINDS[r.kind].record}</span><span className="text-sm text-dim">{formatDay(r.workout.date, today)}{r.kind === 'estimated-max' && ', estimate'}</span></span>
-                <span className="flex-none text-lg font-extrabold">{KINDS[r.kind].prefix}{formatNumber(r.value)} {KINDS[r.kind].unit}</span>
+                <span className="flex-none text-lg font-extrabold">{KINDS[r.kind].prefix}{shownValue(r.kind, r.value, unit)} {KINDS[r.kind].unit === 'weight' ? unit : KINDS[r.kind].unit}</span>
               </div>
             ))}
           </section>
@@ -135,7 +146,7 @@ export function ExercisePage({ exercise, isOwn, isHidden, workouts, today, onBac
               {[...days].reverse().slice(0, allDays ? undefined : FIRST_DAYS).map(({ workout, sets }) => (
                 <button type="button" key={workout.id} aria-label={`Open ${workout.name}, ${formatDay(workout.date, today)}`} onClick={() => onOpenWorkout(workout.id)}
                   className="flex min-h-11 items-center justify-between gap-4 border-t border-line py-2 text-left text-[0.9375rem]">
-                  <span className="flex-none text-dim">{formatDay(workout.date, today)}</span><span className="text-right font-semibold">{describeSets(load, sets)}</span>
+                  <span className="flex-none text-dim">{formatDay(workout.date, today)}</span><span className="text-right font-semibold">{describeSets(load, sets, unit)}</span>
                 </button>
               ))}
               {days.length > FIRST_DAYS && !allDays && <Button look="link" className="self-start" onClick={() => setAllDays(true)}>Show all</Button>}

@@ -22,8 +22,8 @@ describe('body weight', () => {
   });
 
   it('reads a comma or a point and refuses impossible weights', () => {
-    expect(['68,5', '68.46', '20', '400'].map(parseBodyWeight)).toEqual([68.5, 68.5, 20, 400]);
-    expect(['', '682', '19.9', 'abc'].map(parseBodyWeight)).toEqual([null, null, null, null]);
+    expect(['68,5', '68.46', '20', '400'].map(text => parseBodyWeight(text, 'kg'))).toEqual([68.5, 68.5, 20, 400]);
+    expect(['', '682', '19.9', 'abc'].map(text => parseBodyWeight(text, 'kg'))).toEqual([null, null, null, null]);
   });
 });
 

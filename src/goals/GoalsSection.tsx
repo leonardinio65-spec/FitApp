@@ -1,3 +1,4 @@
+import { useUnit } from '../app/unit';
 import { formatLongDay } from '../log/format';
 import { Button, CARD, Icon } from '../log/ui';
 import { activeGoals, GoalSource } from '../training/goals';
@@ -12,6 +13,7 @@ export function GoalsSection({ goals, source, today, onOpen, onNew }: {
   onOpen: (id: string) => void;
   onNew: () => void;
 }) {
+  const unit = useUnit();
   const active = activeGoals(goals);
   const finished = goals.filter(g => g.finishedDate).sort((a, b) => b.finishedDate!.localeCompare(a.finishedDate!));
 
@@ -25,7 +27,7 @@ export function GoalsSection({ goals, source, today, onOpen, onNew }: {
       )}
       <div className="grid items-start gap-3.5 lg:grid-cols-2">
         {active.map(goal => {
-          const { title, now, left, way, status, when } = summaryOf(goal, source, today);
+          const { title, now, left, way, status, when } = summaryOf(goal, source, today, unit);
           return (
             <button type="button" key={goal.id} onClick={() => onOpen(goal.id)} className={`${CARD} gap-2! text-left`}>
               <span className="flex items-center justify-between gap-3 text-lg font-bold wrap-anywhere">{title}<Icon name="next" /></span>
@@ -42,7 +44,7 @@ export function GoalsSection({ goals, source, today, onOpen, onNew }: {
           <h2 className="text-lg font-bold">Finished goals</h2>
           {finished.map(goal => (
             <button type="button" key={goal.id} onClick={() => onOpen(goal.id)} className="flex min-h-14 items-center justify-between gap-3 border-t border-line text-left">
-              <span className="font-semibold wrap-anywhere">{titleOf(goal, source.catalog)}</span>
+              <span className="font-semibold wrap-anywhere">{titleOf(goal, source.catalog, unit)}</span>
               <span className="flex-none text-sm text-dim">{formatLongDay(goal.finishedDate!)}</span>
             </button>
           ))}

@@ -1,15 +1,17 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
+import { UnitChoice } from '../account/UnitChoice';
 import { Route } from '../app/route';
 import { AccountActions, AppActions, AppData, NOT_SAVED } from '../app/types';
 import { formatNumber, plural } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { AskDialog, BackTo, BottomBar, Button, CARD, FIELD, Icon, PAGE, TITLE, Toast } from '../log/ui';
 import { TargetStepper, useMuscleTargets } from '../progress/useMuscleTargets';
-import { LIMITS, parseNumber } from '../training/draft';
+import { LIMITS } from '../training/draft';
 import { MUSCLES } from '../training/exerciseLibrary';
 import { activeGoals } from '../training/goals';
 import { downloadOwnBackup } from '../training/ownBackup';
 import { nameError } from '../training/setup';
+import { parseNumber, Unit } from '../training/units';
 import { confirmed } from '../training/storage';
 
 const HOME: Route = { tab: 'Home', view: 'home' };
@@ -32,6 +34,7 @@ export function SettingsScreens({ view, go, back, data, today, actions, account,
   const [message, setMessage] = useMessage();
   const [leaving, setLeaving] = useState(false);
   const [showRpe, setShowRpe] = useState<boolean | null>(null);
+  const [savingUnit, setSavingUnit] = useState(false);
   const { targets, change } = useMuscleTargets(profile, actions, setMessage);
 
   const withTarget = MUSCLES.filter(m => targets[m]).length;
@@ -58,6 +61,11 @@ export function SettingsScreens({ view, go, back, data, today, actions, account,
       return false;
     }
   };
+  const changeUnit = async (unit: Unit) => {
+    setSavingUnit(true);
+    await save({ unit });
+    setSavingUnit(false);
+  };
   const download = () => { downloadOwnBackup(data, today); setMessage({ text: 'Your file is being downloaded' }); };
 
   return (
@@ -68,6 +76,9 @@ export function SettingsScreens({ view, go, back, data, today, actions, account,
         <section className={CARD}>
           <h2 className="text-lg font-bold">You</h2>
           <SavedField label="Name" saved={profile.name} check={nameError} onSave={name => save({ name: name.trim() })} />
+          <span className="font-semibold">Weight unit</span>
+          <UnitChoice unit={profile.unit} disabled={savingUnit} onChange={changeUnit} />
+          <p className="text-sm text-dim">Changes only how weights are shown and typed. Your saved weights stay the same.</p>
         </section>
         <section className={CARD}>
           <h2 className="text-lg font-bold">Logging</h2>

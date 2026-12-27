@@ -10,9 +10,9 @@ export const LOAD_TEXT: Record<LoadType, string> = {
   total: 'Whole weight, bar included',
   'per-hand': 'Weight of one dumbbell',
   machine: 'Weight on the machine',
-  added: 'Body weight, plus extra kg if you use any',
-  assisted: 'Body weight, with kg of help',
-  time: 'Seconds, plus extra kg if you use any',
+  added: 'Body weight, plus extra weight if you use any',
+  assisted: 'Body weight, and the weight that helps you',
+  time: 'Seconds, plus extra weight if you use any',
   run: 'Kilometres and minutes',
 };
 

@@ -62,13 +62,13 @@ describe('exercise search', () => {
 
 it('describes sets in one line', () => {
   const sets = (...rows: [number, number, LoggedSet['setType']?][]) => rows.map(([weight, reps, setType = 'Work']) => ({ id: '', exerciseId: '', weight, reps, setType }));
-  expect(describeSets('total', sets([40, 8, 'Warm-up'], [60, 8], [60, 8]))).toBe('2 × 8 × 60 kg + 1 warm-up');
-  expect(describeSets('added', sets([0, 9], [0, 8]))).toBe('9, 8 reps');
-  expect(describeSets('added', sets([5, 6], [0, 8]))).toBe('6 × +5 kg, 8');
-  expect(describeSets('assisted', sets([20, 8]))).toBe('1 × 8 × 20 kg help');
-  expect(describeSets('time', sets([0, 60]))).toBe('1 × 60 sec');
-  expect(describeSets('run', [{ id: '', exerciseId: '', distanceKm: 6, minutes: 36 }])).toBe('6 km in 36 min');
-  expect(describeSets('total', [])).toBe('No sets');
+  expect(describeSets('total', sets([40, 8, 'Warm-up'], [60, 8], [60, 8]), 'kg')).toBe('2 × 8 × 60 kg + 1 warm-up');
+  expect(describeSets('added', sets([0, 9], [0, 8]), 'kg')).toBe('9, 8 reps');
+  expect(describeSets('added', sets([5, 6], [0, 8]), 'kg')).toBe('6 × +5 kg, 8');
+  expect(describeSets('assisted', sets([20, 8]), 'kg')).toBe('1 × 8 × 20 kg help');
+  expect(describeSets('time', sets([0, 60]), 'kg')).toBe('1 × 60 sec');
+  expect(describeSets('run', [{ id: '', exerciseId: '', distanceKm: 6, minutes: 36 }], 'kg')).toBe('6 km in 36 min');
+  expect(describeSets('total', [], 'kg')).toBe('No sets');
   expect(formatPace(25, 5)).toBe('5:00');
   expect([isChanged('60,0', 60), isChanged('62.5', 60), isChanged('', 60), isChanged('5', undefined)]).toEqual([false, true, false, false]);
 });

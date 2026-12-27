@@ -13,6 +13,7 @@ import { editWorkout, repeatWorkout, startFromPlan } from '../training/draft';
 import { Route, Tab, useRoute } from './route';
 import { SettingsScreens } from '../settings/SettingsScreens';
 import { AccountActions, AppActions, AppData } from './types';
+import { UnitContext } from './unit';
 
 const HOME: Route = { tab: 'Home', view: 'home' };
 const PROGRESS: Route = { tab: 'Progress', view: 'muscles' };
@@ -64,43 +65,45 @@ export function MainScreen({ uid, data, actions, account }: { uid: string; data:
   const pane = (on: boolean) => (on ? 'relative flex min-h-0 flex-1 flex-col' : 'hidden');
 
   return (
-    <div className="flex h-dvh bg-app font-app leading-[1.35] text-ink tabular-nums scheme-dark [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-main [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
-      <nav aria-label="Main" className="hidden w-50 flex-none flex-col gap-1 bg-card px-3 py-6 lg:flex">
-        <span className="px-3 pb-4 text-[1.375rem] font-extrabold">FitApp</span>
-        {tabs(true)}
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className={pane(route.tab === 'Home')}>
-          <HomeScreen shown={!inSettings} data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
-            onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise}
-            onGoal={id => go({ tab: 'Progress', view: 'goal', id })} onNewGoal={() => progress.current?.newGoal()} onSettings={() => go({ tab: 'Home', view: 'settings' })} />
-          <SettingsScreens view={inSettings ? route.view : ''} go={go} back={back} data={data} today={today} actions={actions} account={account} unfinished={status.unfinished} />
+    <UnitContext value={profile.unit}>
+      <div className="flex h-dvh bg-app font-app leading-[1.35] text-ink tabular-nums scheme-dark [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-main [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
+        <nav aria-label="Main" className="hidden w-50 flex-none flex-col gap-1 bg-card px-3 py-6 lg:flex">
+          <span className="px-3 pb-4 text-[1.375rem] font-extrabold">FitApp</span>
+          {tabs(true)}
+        </nav>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className={pane(route.tab === 'Home')}>
+            <HomeScreen shown={!inSettings} data={data} catalog={catalog} today={today} unfinished={status.unfinished} actions={actions}
+              onLog={() => goLog(status.unfinished ? 'workout' : 'start')} onWeight={() => go({ tab: 'Progress', view: 'weight' })} onOpenExercise={openExercise}
+              onGoal={id => go({ tab: 'Progress', view: 'goal', id })} onNewGoal={() => progress.current?.newGoal()} onSettings={() => go({ tab: 'Home', view: 'settings' })} />
+            <SettingsScreens view={inSettings ? route.view : ''} go={go} back={back} data={data} today={today} actions={actions} account={account} unfinished={status.unfinished} />
+          </div>
+          <div className={pane(route.tab === 'Progress')}>
+            <ProgressScreen ref={progress} route={route} go={go} back={back} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
+          </div>
+          <div className={pane(inLog)}>
+            <LogScreen ref={log} uid={uid} workouts={workouts} plans={plans} catalog={catalog} showRpe={profile.showRpe}
+              view={inLog ? route.view as LogView : 'start'} go={goLog} back={backLog} onSave={actions.saveWorkout} onStatus={setStatus}
+              onPlans={() => go({ tab: 'Log', view: 'plans' })} onNewExercise={newExercise} />
+          </div>
+          <div className={pane(inPlans)}>
+            <PlansScreen ref={planList} active={inPlans} view={route.view} go={go} back={back} plans={plans} workouts={workouts} catalog={catalog} today={today}
+              actions={actions} onStart={plan => log.current?.open(startFromPlan(plan, today, workouts))} onNewExercise={newExercise} />
+          </div>
+          <div className={pane(route.tab === 'History')}>
+            <HistoryScreen route={route} go={go} back={back} workouts={workouts} catalog={catalog} today={today} actions={actions}
+              onOpenExercise={openExercise} onEdit={w => log.current?.open(editWorkout(w))} onRepeat={w => log.current?.open(repeatWorkout(w, today))}
+              onSaveAsPlan={w => planList.current?.openFrom(w)} />
+          </div>
+          <div className={pane(route.tab === 'Exercises')}>
+            <ExercisesScreen active={route.tab === 'Exercises'} route={route} go={go} back={back} workouts={workouts} exercises={exercises}
+              hidden={profile.hiddenExercises ?? []} catalog={catalog} today={today} actions={actions} onSetGoal={id => progress.current?.newGoal(id)} />
+          </div>
+          {!keyboardOpen && !(inLog && status.entering) && (
+            <nav aria-label="Main" className="grid flex-none grid-cols-5 border-t border-line bg-card px-1 pt-1.5 pb-3.5 lg:hidden">{tabs(false)}</nav>
+          )}
         </div>
-        <div className={pane(route.tab === 'Progress')}>
-          <ProgressScreen ref={progress} route={route} go={go} back={back} data={data} catalog={catalog} today={today} actions={actions} onOpenExercise={openExercise} />
-        </div>
-        <div className={pane(inLog)}>
-          <LogScreen ref={log} uid={uid} workouts={workouts} plans={plans} catalog={catalog} showRpe={profile.showRpe}
-            view={inLog ? route.view as LogView : 'start'} go={goLog} back={backLog} onSave={actions.saveWorkout} onStatus={setStatus}
-            onPlans={() => go({ tab: 'Log', view: 'plans' })} onNewExercise={newExercise} />
-        </div>
-        <div className={pane(inPlans)}>
-          <PlansScreen ref={planList} active={inPlans} view={route.view} go={go} back={back} plans={plans} workouts={workouts} catalog={catalog} today={today}
-            actions={actions} onStart={plan => log.current?.open(startFromPlan(plan, today, workouts))} onNewExercise={newExercise} />
-        </div>
-        <div className={pane(route.tab === 'History')}>
-          <HistoryScreen route={route} go={go} back={back} workouts={workouts} catalog={catalog} today={today} actions={actions}
-            onOpenExercise={openExercise} onEdit={w => log.current?.open(editWorkout(w))} onRepeat={w => log.current?.open(repeatWorkout(w, today))}
-            onSaveAsPlan={w => planList.current?.openFrom(w)} />
-        </div>
-        <div className={pane(route.tab === 'Exercises')}>
-          <ExercisesScreen active={route.tab === 'Exercises'} route={route} go={go} back={back} workouts={workouts} exercises={exercises}
-            hidden={profile.hiddenExercises ?? []} catalog={catalog} today={today} actions={actions} onSetGoal={id => progress.current?.newGoal(id)} />
-        </div>
-        {!keyboardOpen && !(inLog && status.entering) && (
-          <nav aria-label="Main" className="grid flex-none grid-cols-5 border-t border-line bg-card px-1 pt-1.5 pb-3.5 lg:hidden">{tabs(false)}</nav>
-        )}
       </div>
-    </div>
+    </UnitContext>
   );
 }

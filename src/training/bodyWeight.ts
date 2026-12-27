@@ -1,4 +1,4 @@
-import { parseNumber } from './draft';
+import { parseNumber, toKg, Unit } from './units';
 
 /** One weight per calendar day, always kg. Lists are sorted oldest first. */
 export interface WeightDay { day: string; kg: number }
@@ -7,11 +7,11 @@ const DAY_MS = 86_400_000;
 export const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 export const addDays = (day: string, count: number) => new Date((dayNumber(day) + count) * DAY_MS).toISOString().slice(0, 10);
 
-export const WEIGHT_ERROR = 'Enter a weight from 20 to 400 kg, such as 68.5';
+export const WEIGHT_ERROR: Record<Unit, string> = { kg: 'Enter a weight from 20 to 400 kg, such as 68.5', lb: 'Enter a weight from 45 to 880 lb, such as 150.5' };
 
-/** The typed weight with one decimal, or null when it can't be a body weight. */
-export function parseBodyWeight(typed: string): number | null {
-  const kg = Math.round(parseNumber(typed) * 10) / 10;
+/** The typed weight in kg, or null when it can't be a body weight. */
+export function parseBodyWeight(typed: string, unit: Unit): number | null {
+  const kg = toKg(Math.round(parseNumber(typed) * 10) / 10, unit);
   return kg >= 20 && kg <= 400 ? kg : null;
 }
 

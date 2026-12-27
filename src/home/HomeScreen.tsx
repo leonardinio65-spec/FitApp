@@ -1,7 +1,8 @@
 import { FormEvent, ReactNode, useMemo, useState } from 'react';
 import { AppActions, AppData } from '../app/types';
+import { useUnit } from '../app/unit';
 import { GoalNumbers, summaryOf } from '../goals/GoalParts';
-import { describeRecord, formatDay, formatNumber } from '../log/format';
+import { describeRecord, formatBodyWeight, formatDay, formatNumber } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { Button, CARD, FIELD, Icon, PAGE, TITLE, Toast, WIDE } from '../log/ui';
 import { useSaveWeight } from '../progress/useSaveWeight';
@@ -29,8 +30,9 @@ export function HomeScreen({ shown, data, catalog, today, unfinished, actions, o
   onSettings: () => void;
 }) {
   const { workouts, weights, goals, profile } = data;
+  const unit = useUnit();
   const [goal] = activeGoals(goals);
-  const goalSummary = useMemo(() => goal && summaryOf(goal, { workouts, weights, catalog }, today), [goal, workouts, weights, catalog, today]);
+  const goalSummary = useMemo(() => goal && summaryOf(goal, { workouts, weights, catalog }, today, unit), [goal, workouts, weights, catalog, today, unit]);
   const [message, setMessage] = useMessage();
   const isNew = workouts.length === 0 && !unfinished;
   const record = useMemo(() => {
@@ -63,7 +65,7 @@ export function HomeScreen({ shown, data, catalog, today, unfinished, actions, o
           </button>
         )}
         <div className="grid items-start gap-3.5 lg:grid-cols-2">
-          <WeightToday weights={weights} today={today} actions={actions} onMessage={setMessage} onOpen={onWeight} />
+          <WeightToday key={unit} weights={weights} today={today} actions={actions} onMessage={setMessage} onOpen={onWeight} />
           {!isNew && <ThisWeek data={data} catalog={catalog} today={today} />}
           {goal ? (
             <LinkCard title={goalSummary.title} onOpen={() => onGoal(goal.id)}><GoalNumbers summary={goalSummary} /></LinkCard>
@@ -76,8 +78,8 @@ export function HomeScreen({ shown, data, catalog, today, unfinished, actions, o
           )}
           {record && (
             <LinkCard title="Latest record" onOpen={() => onOpenExercise(record.exerciseId)}>
-              <p className="text-xl font-bold">{catalog.nameOf(record.exerciseId)}, {describeRecord(record).now}</p>
-              <p className="text-sm text-dim">{formatDay(record.date, today)}. {describeRecord(record).before}</p>
+              <p className="text-xl font-bold">{catalog.nameOf(record.exerciseId)}, {describeRecord(record, unit).now}</p>
+              <p className="text-sm text-dim">{formatDay(record.date, today)}. {describeRecord(record, unit).before}</p>
             </LinkCard>
           )}
         </div>
@@ -97,6 +99,7 @@ const LinkCard = ({ title, onOpen, children }: { title: string; onOpen: () => vo
 function WeightToday({ weights, today, actions, onMessage, onOpen }: Pick<AppData, 'weights'> & {
   today: string; actions: AppActions; onMessage: Parameters<typeof useSaveWeight>[0]['onMessage']; onOpen: () => void;
 }) {
+  const unit = useUnit();
   const [typed, setTyped] = useState('');
   const [editing, setEditing] = useState(false);
   const { save, saving, error, clearError, dialog } = useSaveWeight({ weights, today, actions, onMessage });
@@ -110,19 +113,19 @@ function WeightToday({ weights, today, actions, onMessage, onOpen }: Pick<AppDat
     <LinkCard title="Weight today" onOpen={onOpen}>
       {now && !editing ? (
         <div className="flex items-center justify-between gap-3">
-          <p className="font-bold"><span className="text-[1.75rem] font-extrabold">{formatNumber(now.kg)}</span> kg</p>
-          <Button look="small" aria-label="Edit today’s weight" onClick={() => { setTyped(formatNumber(now.kg)); setEditing(true); }}>Edit</Button>
+          <p className="font-bold"><span className="text-[1.75rem] font-extrabold">{formatBodyWeight(now.kg, unit)}</span> {unit}</p>
+          <Button look="small" aria-label="Edit today’s weight" onClick={() => { setTyped(formatBodyWeight(now.kg, unit)); setEditing(true); }}>Edit</Button>
         </div>
       ) : (
         <form noValidate onSubmit={submit} className="flex gap-2">
-          <input inputMode="decimal" autoComplete="off" autoFocus={editing} aria-label="Weight today in kg" aria-invalid={!!error} value={typed}
-            placeholder={last ? `Last: ${formatNumber(last.kg)} kg` : 'kg, for example 68.5'} onChange={e => { setTyped(e.target.value); clearError(); }}
+          <input inputMode="decimal" autoComplete="off" autoFocus={editing} aria-label={`Weight today in ${unit}`} aria-invalid={!!error} value={typed}
+            placeholder={last ? `Last: ${formatBodyWeight(last.kg, unit)} ${unit}` : `${unit}, for example ${unit === 'kg' ? '68.5' : '150.5'}`} onChange={e => { setTyped(e.target.value); clearError(); }}
             className={`${FIELD} h-13! min-w-0 text-lg ${error ? 'border-danger!' : ''}`} />
           <Button look="outline" type="submit" disabled={saving} className="min-h-13! flex-none border-ink! px-5">{saving ? 'Saving…' : 'Save'}</Button>
         </form>
       )}
       {error && <p role="alert" className="text-[0.9375rem] font-semibold text-danger">{error}</p>}
-      {average && <p className="text-sm text-dim">7-day average {formatNumber(average)} kg</p>}
+      {average && <p className="text-sm text-dim">7-day average {formatBodyWeight(average, unit)} {unit}</p>}
       {dialog}
     </LinkCard>
   );

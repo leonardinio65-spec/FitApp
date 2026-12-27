@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Route } from '../app/route';
 import { AppActions, NOT_SAVED } from '../app/types';
+import { useUnit } from '../app/unit';
 import { describeSets } from '../log/format';
 import { useMessage } from '../log/hooks';
 import { GROUPS } from '../log/PickerView';
@@ -111,6 +112,7 @@ type Filter = CatalogExercise['group'] | 'All' | 'Hidden';
 function ExerciseList({ workouts, catalog, today, isOwn, onOpen, onNew }: {
   workouts: Workout[]; catalog: Catalog; today: string; isOwn: (id: string) => boolean; onOpen: (id: string) => void; onNew: () => void;
 }) {
+  const unit = useUnit();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
   const [showAll, setShowAll] = useState(false);
@@ -143,7 +145,7 @@ function ExerciseList({ workouts, catalog, today, isOwn, onOpen, onNew }: {
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-bold wrap-anywhere">{e.name}{isOwn(e.id) && <OwnMark />}</span>
                     <span className="text-sm text-dim">{e.main.join(', ') || 'Distance and time'}</span>
                   </span>
-                  {last.length > 0 && <span className="max-w-[46%] flex-none text-right text-sm text-dim">{describeSets(e.load, last)}</span>}
+                  {last.length > 0 && <span className="max-w-[46%] flex-none text-right text-sm text-dim">{describeSets(e.load, last, unit)}</span>}
                 </button>
               </li>
             );

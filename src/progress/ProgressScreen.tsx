@@ -1,6 +1,7 @@
-import { Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Route } from '../app/route';
 import { AppActions, AppData, NOT_SAVED } from '../app/types';
+import { useUnit } from '../app/unit';
 import { GoalFormPage } from '../goals/GoalFormPage';
 import { GoalPage } from '../goals/GoalPage';
 import { GoalsSection } from '../goals/GoalsSection';
@@ -8,7 +9,7 @@ import { titleOf } from '../goals/goalText';
 import { useMessage } from '../log/hooks';
 import { AskDialog, Choice, PAGE, TITLE, Toast, WIDE } from '../log/ui';
 import { Catalog } from '../training/catalog';
-import { BLANK_GOAL, changeMeasure, editGoal, GoalForm } from '../training/goalForm';
+import { BLANK_GOAL, changeMeasure, editGoal, GoalForm, goalFormIn } from '../training/goalForm';
 import { activeGoals, GoalSource } from '../training/goals';
 import { confirmed } from '../training/storage';
 import { Goal } from '../training/workout';
@@ -43,6 +44,8 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
 }) {
   const { data, catalog, today, actions } = rest;
   const { goals, workouts, weights } = data;
+  const unit = useUnit();
+  const blank: GoalForm = { ...BLANK_GOAL, unit };
   const page = useRef<HTMLElement>(null);
   const [section, setSection] = useState<Section>('muscles');
   const [form, setForm] = useState<{ values: GoalForm; before: GoalForm } | null>(null);
@@ -50,6 +53,9 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
   const [deleting, setDeleting] = useState<Goal | null>(null);
   const [message, setMessage] = useMessage();
   const source = useMemo((): GoalSource => ({ workouts, weights, catalog }), [workouts, weights, catalog]);
+
+  // A goal that is still being typed changes to the new unit too.
+  useLayoutEffect(() => setForm(f => f && { values: goalFormIn(f.values, unit), before: goalFormIn(f.before, unit) }), [unit]);
 
   const active = route.tab === 'Progress';
   const wanted = !active ? section : route.view in SECTIONS ? route.view as Section : 'goals';
@@ -67,7 +73,7 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
     go(FORM);
   };
   const newGoal = (exerciseId?: string) => openForm(exerciseId
-    ? changeMeasure(BLANK_GOAL, { type: catalog.loadOf(exerciseId) === 'added' ? 'reps' : 'weight', exerciseId }, source) : BLANK_GOAL);
+    ? changeMeasure(blank, { type: catalog.loadOf(exerciseId) === 'added' ? 'reps' : 'weight', exerciseId }, source) : blank);
   useImperativeHandle(ref, () => ({ newGoal }));
 
   const save = async (saved: Goal) => {
@@ -121,12 +127,12 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
   return (
     <>
       {inForm && (
-        <GoalFormPage form={form?.values ?? BLANK_GOAL} goals={goals} source={source} today={today} saving={saving}
-          onChange={values => setForm({ values, before: form?.before ?? BLANK_GOAL })} onSave={save}
+        <GoalFormPage form={form?.values ?? blank} goals={goals} source={source} today={today} saving={saving}
+          onChange={values => setForm({ values, before: form?.before ?? blank })} onSave={save}
           onBack={() => { if (!changed) setForm(null); back(form?.values.id ? pageOf(form.values.id) : GOALS); }} />
       )}
       {goal && (
-        <GoalPage key={goal.id} goal={goal} source={source} today={today} onBack={() => back(GOALS)} onEdit={() => openForm(editGoal(goal))} onNew={() => newGoal()}
+        <GoalPage key={goal.id} goal={goal} source={source} today={today} onBack={() => back(GOALS)} onEdit={() => openForm(editGoal(goal, unit))} onNew={() => newGoal()}
           onMove={endDate => 'endDate' in goal && change({ ...goal, endDate }, 'New date saved', goal)}
           onFinish={() => finish(goal)} onReopen={() => reopen(goal)} onDelete={() => setDeleting(goal)} />
       )}
@@ -140,7 +146,7 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
         <div className={pane('muscles')}><MusclesSection {...props} /></div>
         <div className={pane('strength')}><StrengthSection {...props} /></div>
         <div className={pane('weight')}>
-          <WeightSection weights={weights} goal={activeGoals(goals).find(g => g.type === 'body-weight')?.target} today={today} actions={actions} />
+          <WeightSection key={unit} weights={weights} goal={activeGoals(goals).find(g => g.type === 'body-weight')?.target} today={today} actions={actions} />
         </div>
         <div className={pane('running')}><RunningSection {...props} /></div>
         <div className={pane('goals')}>
@@ -149,7 +155,7 @@ export function ProgressScreen({ ref, route, go, back, ...rest }: Omit<SectionPr
       </main>
       {message && <Toast text={message.text} onUndo={message.undo && (() => { message.undo!(); setMessage(null); })} />}
       {deleting && (
-        <AskDialog title="Delete this goal?" text={`${titleOf(deleting, catalog)}. This can’t be undone. Your workouts stay as they are.`} yes="Delete goal"
+        <AskDialog title="Delete this goal?" text={`${titleOf(deleting, catalog, unit)}. This can’t be undone. Your workouts stay as they are.`} yes="Delete goal"
           onYes={() => remove(deleting)} onNo={() => setDeleting(null)} />
       )}
       {/* Also asked after the phone's Back button, which leaves the form without a question. */}
