@@ -1,10 +1,13 @@
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GuestScreen, LoadFailedScreen, LoadingScreen, SignInScreen } from './account/AccountScreens';
+import { MainScreen } from './app/MainScreen';
+import { AppActions, AppData } from './app/types';
 import { auth, db, logOut, signInWithGoogle } from './firebase';
-import { LogScreen } from './log/LogScreen';
-import { isGuest, loadProfile, saveWorkout, watchWorkouts } from './training/storage';
-import { Profile, Workout } from './training/workout';
+import {
+  deletePlan, deleteWorkout, isGuest, loadProfile, saveExercise, savePlan, saveWorkout, updateProfile,
+  watchExercises, watchPlans, watchProfile, watchWorkouts,
+} from './training/storage';
 
 export default function App() {
   const [user, setUser] = useState<User | null>();
@@ -20,11 +23,11 @@ export default function App() {
 const LOAD_TIMEOUT_MS = 15_000;
 
 function Account({ user }: { user: User }) {
+  const { uid } = user;
   const [guest, setGuest] = useState<boolean>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [profile, setProfile] = useState<Profile>();
-  const [workouts, setWorkouts] = useState<Workout[]>();
+  const [data, setData] = useState<Partial<AppData>>({});
 
   const checkGuest = useCallback(async () => {
     const answer = await isGuest(db, user.email ?? '');
@@ -43,11 +46,29 @@ function Account({ user }: { user: User }) {
 
   useEffect(() => {
     if (!guest) return;
-    loadProfile(db, user.uid, user.displayName).then(setProfile, fail);
-    return watchWorkouts(db, user.uid, setWorkouts, fail);
-  }, [guest, user, fail, attempt]);
+    const put = (part: Partial<AppData>) => setData(old => ({ ...old, ...part }));
+    loadProfile(db, uid, user.displayName).then(profile => put({ profile }), fail);
+    const stops = [
+      watchProfile(db, uid, profile => put({ profile }), fail),
+      watchWorkouts(db, uid, workouts => put({ workouts }), fail),
+      watchPlans(db, uid, plans => put({ plans }), fail),
+      watchExercises(db, uid, exercises => put({ exercises }), fail),
+    ];
+    return () => stops.forEach(stop => stop());
+  }, [guest, uid, user.displayName, fail, attempt]);
 
-  const ready = guest === false || (!!profile && !!workouts);
+  const actions = useMemo((): AppActions => ({
+    saveWorkout: workout => saveWorkout(db, uid, workout),
+    deleteWorkout: id => deleteWorkout(db, uid, id),
+    savePlan: plan => savePlan(db, uid, plan),
+    deletePlan: id => deletePlan(db, uid, id),
+    saveExercise: exercise => saveExercise(db, uid, exercise),
+    updateProfile: change => updateProfile(db, uid, change),
+  }), [uid]);
+
+  const { workouts, plans, exercises, profile } = data;
+  const loaded = !!workouts && !!plans && !!exercises && !!profile;
+  const ready = guest === false || loaded;
   useEffect(() => {
     if (ready || failed) return;
     const timer = setTimeout(() => fail(new Error('timeout')), LOAD_TIMEOUT_MS);
@@ -56,12 +77,7 @@ function Account({ user }: { user: User }) {
 
   if (guest === false) return <GuestScreen email={user.email ?? ''} onCheck={checkGuest} onLogOut={logOut} />;
   // Once everything is loaded, a lost connection must not take the workout being typed off the screen.
-  if (profile && workouts) {
-    return (
-      <LogScreen uid={user.uid} workouts={workouts} plans={[]} showRpe={profile.showRpe} hiddenExercises={profile.hiddenExercises}
-        onSave={workout => saveWorkout(db, user.uid, workout)} onLogOut={logOut} />
-    );
-  }
+  if (loaded) return <MainScreen uid={uid} data={{ workouts, plans, exercises, profile }} actions={actions} onLogOut={logOut} />;
   if (failed) return <LoadFailedScreen onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} onLogOut={logOut} />;
   return <LoadingScreen />;
 }

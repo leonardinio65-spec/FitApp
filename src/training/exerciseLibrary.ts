@@ -1,11 +1,13 @@
 import { MuscleGroup } from '../types';
 
-export type Muscle =
-  | 'Chest' | 'Lats' | 'Upper back' | 'Traps' | 'Lower back'
-  | 'Front delts' | 'Side delts' | 'Rear delts'
-  | 'Biceps' | 'Triceps' | 'Forearms'
-  | 'Abs' | 'Obliques'
-  | 'Glutes' | 'Quads' | 'Hamstrings' | 'Adductors' | 'Calves';
+export const MUSCLES = [
+  'Chest', 'Lats', 'Upper back', 'Traps', 'Lower back',
+  'Front delts', 'Side delts', 'Rear delts',
+  'Biceps', 'Triceps', 'Forearms',
+  'Abs', 'Obliques',
+  'Glutes', 'Quads', 'Hamstrings', 'Adductors', 'Calves',
+] as const;
+export type Muscle = (typeof MUSCLES)[number];
 
 /**
  * How the number the user types in is to be read:

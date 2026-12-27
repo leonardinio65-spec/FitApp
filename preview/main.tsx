@@ -6,8 +6,9 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './preview.css';
 import { dayBefore, dayOf } from '../src/log/format';
-import { LogScreen } from '../src/log/LogScreen';
-import { LoggedSet, Plan, Workout } from '../src/training/workout';
+import { MainScreen } from '../src/app/MainScreen';
+import { AppActions, AppData } from '../src/app/types';
+import { byNewest, LoggedSet, Plan, Workout } from '../src/training/workout';
 
 const options = new URLSearchParams(location.search);
 
@@ -51,17 +52,44 @@ const PLANS = [
   plan('legs', 'Leg day', ['squat', 'romanian-deadlift', 'plank']),
 ];
 
+/** Weeks of training with slowly rising numbers, so charts and records have something to show. */
+const EARLIER = Array.from({ length: 9 }, (_, i) => i + 1).flatMap(w => [
+  workout('Pull day', 4 + 7 * w, [
+    ['pull-up', [[0, 5, undefined, 'Warm-up'], [0, 9 - Math.floor(w / 2), 8], [0, 7 - Math.floor(w / 3), 9], ...(w % 3 === 0 ? [[12.5 - 2.5 * (w / 3), 4, 9] as Row] : [])]],
+    ['lat-pulldown', [[45 - 2.5 * Math.floor(w / 2), 10, 8], [45 - 2.5 * Math.floor(w / 2), 10, 8]]],
+  ]),
+  workout('Leg day', 6 + 7 * w, [
+    ['squat', [[40, 8, undefined, 'Warm-up'], [60 - 2.5 * Math.floor(w / 2), 8, 8], [60 - 2.5 * Math.floor(w / 2), 8, 9]]],
+    ['plank', [[0, 55 - 5 * Math.floor(w / 3), 8]]],
+  ]),
+  workout('Easy run', 7 + 7 * w, [['running', [[6 - Math.floor(w / 4), 37 - Math.floor(w / 4) * 6 + w / 4, 5]]]]),
+]);
+
 function Preview() {
   const isNew = options.has('new');
-  const [workouts, setWorkouts] = useState(isNew ? [] : SAMPLES);
-  return (
-    <LogScreen uid="preview" workouts={workouts} plans={isNew ? [] : PLANS} showRpe={!options.has('norpe')}
-      onSave={async w => {
-        await new Promise(resolve => setTimeout(resolve, 500));
-        if (options.has('fail')) throw new Error('Preview of a failing save');
-        setWorkouts(old => [...old.filter(x => x.id !== w.id), w]);
-      }} />
-  );
+  const [data, setData] = useState<AppData>({
+    workouts: isNew ? [] : [...SAMPLES, ...EARLIER].sort(byNewest),
+    plans: isNew ? [] : PLANS,
+    exercises: [],
+    profile: { name: 'Sam', unit: 'kg', createdAt: 0, setupDone: true, showRpe: !options.has('norpe') },
+  });
+  const [actions] = useState((): AppActions => {
+    const change = async (next: (old: AppData) => Partial<AppData>) => {
+      await new Promise(resolve => setTimeout(resolve, 400));
+      if (options.has('fail')) throw new Error('Preview of a failing save');
+      setData(old => ({ ...old, ...next(old) }));
+    };
+    const put = <T extends { id: string }>(list: T[], item: T) => [...list.filter(x => x.id !== item.id), item];
+    return {
+      saveWorkout: w => change(d => ({ workouts: put(d.workouts, w).sort(byNewest) })),
+      deleteWorkout: id => change(d => ({ workouts: d.workouts.filter(w => w.id !== id) })),
+      savePlan: p => change(d => ({ plans: put(d.plans, p).sort((a, b) => a.name.localeCompare(b.name)) })),
+      deletePlan: id => change(d => ({ plans: d.plans.filter(p => p.id !== id) })),
+      saveExercise: e => change(d => ({ exercises: put(d.exercises, e) })),
+      updateProfile: p => change(d => ({ profile: { ...d.profile, ...p } })),
+    };
+  });
+  return <MainScreen uid="preview" data={data} actions={actions} />;
 }
 
 createRoot(document.getElementById('root')!).render(<Preview />);

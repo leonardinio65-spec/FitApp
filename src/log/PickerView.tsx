@@ -6,15 +6,16 @@ import { Workout } from '../training/workout';
 import { describeSets } from './format';
 import { Button, Choice, FIELD, PAGE } from './ui';
 
-const GROUPS: (MuscleGroup | 'All')[] = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio'];
+export const GROUPS: MuscleGroup[] = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio'];
 
-export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel }: {
+export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel, onNewExercise }: {
   catalog: Catalog;
   workouts: Workout[];
   usedIds: string[];
   date: string;
   onPick: (exerciseId: string) => void;
   onCancel: () => void;
+  onNewExercise: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<MuscleGroup | 'All'>('All');
@@ -48,7 +49,7 @@ export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel 
         </div>
         <input type="search" aria-label="Search exercises" placeholder="Search, for example row" value={query} onChange={e => setQuery(e.target.value)} className={`${FIELD} bg-card!`} />
         <div role="group" aria-label="Muscle group" className="flex flex-wrap gap-1.5">
-          {GROUPS.map(g => <Choice key={g} on={g === group} className="rounded-full px-3 text-sm" onClick={() => setGroup(g)}>{g}</Choice>)}
+          {(['All', ...GROUPS] as const).map(g => <Choice key={g} on={g === group} className="rounded-full px-3 text-sm" onClick={() => setGroup(g)}>{g}</Choice>)}
         </div>
       </header>
       <main className={`${PAGE} pb-6`}>
@@ -58,6 +59,7 @@ export function PickerView({ catalog, workouts, usedIds, date, onPick, onCancel 
           <div role="status" className="flex flex-col gap-3.5 py-8">
             <span className="text-xl font-bold">No exercise with this name</span>
             <span className="text-dim">Check the spelling, or look in another muscle group.</span>
+            <Button look="outline" onClick={onNewExercise}>Create your own exercise</Button>
           </div>
         )}
       </main>

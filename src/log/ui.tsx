@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
   open: 'M6 15l6-6 6 6',
   closed: 'M6 9l6 6 6-6',
   up: 'M12 20V4M5 11l7-7 7 7',
@@ -21,6 +23,8 @@ const BUTTONS = {
   outline: 'min-h-14 rounded-2xl border-[1.5px] border-line font-bold',
   link: 'min-h-11 font-semibold underline underline-offset-4',
   text: 'min-h-11 font-semibold',
+  danger: 'min-h-14 rounded-2xl border-[1.5px] border-danger font-bold text-danger',
+  small: 'min-h-11 rounded-xl border-[1.5px] border-line px-3.5 text-[0.9375rem] font-bold',
   icon: 'size-11 grid place-items-center disabled:opacity-35',
 };
 
@@ -39,8 +43,8 @@ export function Toast({ text, onUndo }: { text: string; onUndo?: () => void }) {
   );
 }
 
-export function AskDialog({ title, text, yes, onYes, onNo }: {
-  title: string; text: string; yes: string; onYes: () => void; onNo: () => void;
+export function AskDialog({ title, text, yes, no = 'Cancel', onYes, onNo }: {
+  title: string; text: string; yes: string; no?: string; onYes: () => void; onNo: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -50,8 +54,8 @@ export function AskDialog({ title, text, yes, onYes, onNo }: {
       <div className="flex flex-col gap-2.5">
         <h2 id="ask-title" className="text-[1.375rem] font-extrabold">{title}</h2>
         <p className="mb-2.5 text-dim">{text}</p>
-        <button type="button" onClick={onNo} className="min-h-14 rounded-2xl bg-ink font-extrabold text-app">Cancel</button>
-        <Button look="outline" className="border-danger! text-danger" onClick={onYes}>{yes}</Button>
+        <button type="button" onClick={onNo} className="min-h-14 rounded-2xl bg-ink font-extrabold text-app">{no}</button>
+        <Button look="danger" onClick={onYes}>{yes}</Button>
       </div>
     </dialog>
   );
@@ -66,3 +70,16 @@ export const Choice = ({ on, className = '', ...rest }: { on: boolean } & React.
 export const FIELD = 'h-12 w-full rounded-[0.625rem] border-[1.5px] border-line bg-field px-3 placeholder:text-dim';
 export const PAGE = 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4';
 export const NARROW = 'w-full lg:max-w-[37.5rem]';
+/** Centred on a laptop, full width on a phone. */
+export const WIDE = 'mx-auto w-full max-w-[65rem] lg:px-8';
+export const CARD = 'flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4';
+export const TITLE = 'text-[2rem] leading-[1.12] font-extrabold wrap-anywhere';
+
+export const BackTo = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="flex min-h-11 items-center gap-1.5 self-start pr-2 font-semibold"><Icon name="back" />{label}</button>
+);
+
+/** The main button of a screen, always in reach. */
+export const BottomBar = ({ children }: { children: React.ReactNode }) => (
+  <footer className="border-t border-line"><div className="mx-auto flex w-full max-w-[65rem] flex-col px-4 pt-2.5 pb-3.5 lg:px-8">{children}</div></footer>
+);

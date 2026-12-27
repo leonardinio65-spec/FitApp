@@ -1,7 +1,7 @@
-import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromServer, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, Firestore, getDocFromServer, getDocsFromServer, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { Draft } from './draft';
 import type { ImportData } from './importBackup';
-import { byNewest, Profile, Workout } from './workout';
+import { byNewest, CustomExercise, Plan, Profile, Workout } from './workout';
 
 /*
  * New-format storage.
@@ -16,17 +16,51 @@ export const saveWorkout = (db: Firestore, uid: string, workout: Workout) =>
 
 export const deleteWorkout = (db: Firestore, uid: string, id: string) => deleteDoc(workoutDoc(db, uid, id));
 
-export const watchWorkouts = (
-  db: Firestore, uid: string, onChange: (workouts: Workout[]) => void, onError: (error: Error) => void,
-) => onSnapshot(
-  collection(db, 'users', uid, 'workouts'),
-  snapshot => {
-    // Without a connection the first answer is empty. That doesn't mean there are no workouts.
+type OnError = (error: Error) => void;
+
+function watchAll<T>(db: Firestore, uid: string, name: string, onChange: (items: T[]) => void, onError: OnError) {
+  return onSnapshot(collection(db, 'users', uid, name), snapshot => {
+    // Without a connection the first answer is empty. That doesn't mean there is nothing.
     if (snapshot.empty && snapshot.metadata.fromCache) return;
-    onChange(snapshot.docs.map(d => d.data() as Workout).sort(byNewest));
-  },
-  onError,
-);
+    onChange(snapshot.docs.map(d => d.data() as T));
+  }, onError);
+}
+
+export const watchWorkouts = (db: Firestore, uid: string, onChange: (workouts: Workout[]) => void, onError: OnError) =>
+  watchAll<Workout>(db, uid, 'workouts', list => onChange(list.sort(byNewest)), onError);
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+export const watchPlans = (db: Firestore, uid: string, onChange: (plans: Plan[]) => void, onError: OnError) =>
+  watchAll<Plan>(db, uid, 'plans', list => onChange(list.sort(byName)), onError);
+
+export const savePlan = (db: Firestore, uid: string, plan: Plan) => setDoc(doc(db, 'users', uid, 'plans', plan.id), plan);
+export const deletePlan = (db: Firestore, uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'plans', id));
+
+export const watchExercises = (db: Firestore, uid: string, onChange: (exercises: CustomExercise[]) => void, onError: OnError) =>
+  watchAll<CustomExercise>(db, uid, 'exercises', list => onChange(list.sort(byName)), onError);
+
+export const saveExercise = (db: Firestore, uid: string, exercise: CustomExercise) =>
+  setDoc(doc(db, 'users', uid, 'exercises', exercise.id), exercise);
+
+export const watchProfile = (db: Firestore, uid: string, onChange: (profile: Profile) => void, onError: OnError) =>
+  onSnapshot(doc(db, 'users', uid), d => { if (d.exists()) onChange(d.data() as Profile); }, onError);
+
+/** Changes only the given settings, so two devices don't overwrite each other. */
+export const updateProfile = (db: Firestore, uid: string, change: Partial<Profile>) => updateDoc(doc(db, 'users', uid), change);
+
+const SAVE_TIMEOUT_MS = 15_000;
+
+/** Without a connection the database waits instead of failing, so the wait has a limit. */
+export async function confirmed(save: () => Promise<unknown>): Promise<void> {
+  if (!navigator.onLine) throw new Error('offline');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([save(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), SAVE_TIMEOUT_MS); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Whether this address is on the guest list. Asks the server, because the answer can change. */
 export const isGuest = async (db: Firestore, email: string) =>

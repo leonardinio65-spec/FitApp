@@ -1,46 +1,53 @@
-import '@fontsource-variable/archivo/index.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildCatalog } from '../training/catalog';
+import { Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Catalog } from '../training/catalog';
 import {
   addExercise, Draft, editWorkout, finishDraft, Issue, repeatWorkout, startEmpty, startFromPlan, undoRemove,
 } from '../training/draft';
-import { clearDraft, keepDraft, loadDraft } from '../training/storage';
-import { byNewest, CustomExercise, Plan, Workout } from '../training/workout';
+import { clearDraft, confirmed, keepDraft, loadDraft } from '../training/storage';
+import { Plan, Workout } from '../training/workout';
 import { fieldId } from './ExerciseCard';
 import { FinishView } from './FinishView';
 import { countWorkSets, dayOf } from './format';
-import { useKeyboardOpen, useMessage, useOnline, useViewHistory } from './hooks';
+import { useKeyboardOpen, useMessage, useOnline } from './hooks';
 import { PickerView } from './PickerView';
 import { SavedView } from './SavedView';
 import { StartView } from './StartView';
 import { AskDialog, Toast } from './ui';
 import { WorkoutView } from './WorkoutView';
 
-type View = 'start' | 'workout' | 'pick' | 'finish' | 'saved';
-
-/** Without a connection the database waits instead of failing, so the wait has a limit. */
-const SAVE_TIMEOUT_MS = 15_000;
+export type LogView = 'start' | 'workout' | 'pick' | 'finish' | 'saved';
 
 /** These are asked on the finish screen. Everything else is fixed in the list of sets. */
 const FINISH_FIELDS: Issue['field'][] = ['durationMin', 'note'];
 
+export interface LogScreenHandle {
+  /** Starts entering this workout. An unfinished one is replaced, with Undo. */
+  open: (draft: Draft) => void;
+}
+
 export interface LogScreenProps {
+  ref?: Ref<LogScreenHandle>;
   uid: string;
+  /** Newest first. */
   workouts: Workout[];
   plans: Plan[];
-  customExercises?: CustomExercise[];
-  hiddenExercises?: string[];
-  showRpe?: boolean;
-  /** Must resolve only when the server has confirmed. Saving the same id again replaces the workout. */
+  catalog: Catalog;
+  showRpe: boolean;
+  view: LogView;
+  go: (view: LogView) => void;
+  back: (fallback: LogView) => void;
+  /** Resolves when the server has confirmed. Saving the same id again replaces the workout. */
   onSave: (workout: Workout) => Promise<unknown>;
+  onStatus: (status: { unfinished: boolean; entering: boolean }) => void;
+  onPlans: () => void;
+  onNewExercise: () => void;
   /** Shown on the start screen until the settings screen exists. */
   onLogOut?: () => void;
 }
 
 const isWide = () => window.matchMedia('(min-width: 64rem)').matches;
 
-export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hiddenExercises, showRpe = true, onSave, onLogOut }: LogScreenProps) {
-  const { view, go, back } = useViewHistory<View>('start');
+export function LogScreen({ ref, uid, workouts, plans, catalog, showRpe, view, go, back, onSave, onStatus, onPlans, onNewExercise, onLogOut }: LogScreenProps) {
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(uid));
   const [stored, setStored] = useState(true);
   const [saved, setSaved] = useState<Workout | null>(null);
@@ -56,8 +63,6 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
   draftNow.current = draft;
 
   const today = dayOf(new Date());
-  const workouts = useMemo(() => [...unsorted].sort(byNewest), [unsorted]);
-  const catalog = useMemo(() => buildCatalog(customExercises, hiddenExercises), [customExercises, hiddenExercises]);
   const change = useCallback((fn: (d: Draft) => Draft) => setDraft(d => d && fn(d)), []);
 
   useEffect(() => {
@@ -81,6 +86,8 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
       : null);
     go('workout');
   };
+
+  useImperativeHandle(ref, () => ({ open }));
 
   const finish = () => {
     const blocking = allIssues.filter(i => !FINISH_FIELDS.includes(i.field));
@@ -111,19 +118,12 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
     }
     const { workout } = result;
     setSaving('saving');
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (!navigator.onLine) throw new Error('offline');
-      await Promise.race([
-        onSave(workout),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), SAVE_TIMEOUT_MS); }),
-      ]);
+      await confirmed(() => onSave(workout));
     } catch (error) {
       console.error('Workout not saved', error);
       setSaving('failed');
       return;
-    } finally {
-      clearTimeout(timer);
     }
     setSaving('no');
     // Anything typed while it was being saved is not on the server yet, so keep it.
@@ -143,14 +143,18 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
   };
 
   // The Back button can lead to a view whose workout is already saved or discarded.
-  const shown: View = view === 'saved' ? (saved ? 'saved' : 'start') : draft ? view : 'start';
+  const shown: LogView = view === 'saved' ? (saved ? 'saved' : 'start') : draft ? view : 'start';
+
+  const unfinished = !!draft && draft.exercises.length > 0;
+  const entering = shown !== 'start';
+  useEffect(() => onStatus({ unfinished, entering }), [onStatus, unfinished, entering]);
 
   return (
-    <div className="relative flex h-dvh flex-col bg-app font-app leading-[1.35] text-ink tabular-nums scheme-dark [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-main [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
+    <>
       {shown === 'start' && (
         <StartView workouts={workouts} plans={plans} draft={draft} today={today} catalog={catalog}
           onContinue={() => go('workout')} onRepeat={w => open(repeatWorkout(w, today))}
-          onPlan={p => open(startFromPlan(p, today, workouts))} onEmpty={() => open(startEmpty('Workout', today))} onLogOut={onLogOut} />
+          onPlan={p => open(startFromPlan(p, today, workouts))} onEmpty={() => open(startEmpty('Workout', today))} onPlans={onPlans} onLogOut={onLogOut} />
       )}
       {shown === 'workout' && draft && (
         <WorkoutView draft={draft} workouts={workouts} catalog={catalog} today={today} showRpe={showRpe} online={online} stored={stored}
@@ -162,7 +166,7 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
       )}
       {shown === 'pick' && draft && (
         <PickerView catalog={catalog} workouts={workouts.filter(w => w.id !== draft.id)} date={draft.date}
-          usedIds={draft.exercises.map(e => e.exerciseId)} onCancel={() => back('workout')}
+          usedIds={draft.exercises.map(e => e.exerciseId)} onCancel={() => back('workout')} onNewExercise={onNewExercise}
           onPick={id => {
             const next = addExercise(draft, id, workouts.filter(w => w.id !== draft.id));
             const { key } = next.exercises[next.exercises.length - 1];
@@ -186,6 +190,6 @@ export function LogScreen({ uid, workouts: unsorted, plans, customExercises, hid
           text={isEdit ? 'The saved workout stays as it was.' : 'All sets you entered here are deleted. You can’t undo this.'}
           yes={isEdit ? 'Discard changes' : 'Discard workout'} onYes={discard} onNo={() => setAsking(false)} />
       )}
-    </div>
+    </>
   );
 }

@@ -3,12 +3,12 @@ import { Catalog } from '../training/catalog';
 import { Draft } from '../training/draft';
 import { Plan, Workout } from '../training/workout';
 import { countWorkSets, formatDay, plural } from './format';
-import { Button, PAGE } from './ui';
+import { Button, PAGE, WIDE } from './ui';
 
 /** Trainings and plans are rows of the same kind. */
 const ROW = 'flex min-h-[4.25rem] w-full flex-col justify-center gap-0.5 py-2.5 text-left';
 
-export function StartView({ workouts, plans, draft, today, catalog, onContinue, onRepeat, onPlan, onEmpty, onLogOut }: {
+export function StartView({ workouts, plans, draft, today, catalog, onContinue, onRepeat, onPlan, onEmpty, onPlans, onLogOut }: {
   workouts: Workout[];
   plans: Plan[];
   draft: Draft | null;
@@ -18,13 +18,14 @@ export function StartView({ workouts, plans, draft, today, catalog, onContinue, 
   onRepeat: (workout: Workout) => void;
   onPlan: (plan: Plan) => void;
   onEmpty: () => void;
+  onPlans: () => void;
   onLogOut?: () => void;
 }) {
   const [older, setOlder] = useState(false);
   const last = workouts[0];
 
   return (
-    <main className={`${PAGE} gap-6 pt-7 pb-5`}>
+    <main className={`${PAGE} ${WIDE} gap-6 pt-7 pb-5`}>
       <h1 className="text-[2rem] leading-tight font-extrabold">Log training</h1>
 
       {draft && draft.exercises.length > 0 && (
@@ -74,6 +75,7 @@ export function StartView({ workouts, plans, draft, today, catalog, onContinue, 
               ))}
             </div>
           )}
+        <Button look="link" className="self-start" onClick={onPlans}>{plans.length === 0 ? 'Make a plan' : 'Manage plans'}</Button>
       </section>
 
       {onLogOut && <Button look="link" className="mt-auto self-start text-dim" onClick={onLogOut}>Log out</Button>}

@@ -9,6 +9,8 @@ export function buildCatalog(custom: CustomExercise[] = [], hidden: string[] = [
   const byId = new Map(all.map(e => [e.id, e]));
   const away = new Set([...hidden, ...custom.filter(e => e.archived).map(e => e.id)]);
   return {
+    all,
+    isHidden: (id: string) => away.has(id),
     get: (id: string) => byId.get(id),
     nameOf: (id: string) => byId.get(id)?.name ?? 'Deleted exercise',
     loadOf: (id: string) => byId.get(id)?.load,
@@ -16,6 +18,13 @@ export function buildCatalog(custom: CustomExercise[] = [], hidden: string[] = [
   };
 }
 export type Catalog = ReturnType<typeof buildCatalog>;
+
+/** The exercise that already has this name, or one so close that it means the same. */
+export function findByName(catalog: Catalog, name: string, exceptId?: string) {
+  const wanted = normaliseName(name);
+  return wanted === '' ? undefined
+    : catalog.all.find(e => e.id !== exceptId && [e.name, ...(e.aliases ?? [])].some(n => normaliseName(n) === wanted));
+}
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s\-]+/g, '');
 
