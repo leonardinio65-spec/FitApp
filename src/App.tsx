@@ -7,7 +7,7 @@ import { AccountActions, AppActions, AppData } from './app/types';
 import { auth, confirmSignIn, db, deleteSignIn, logOut, signInWithGoogle } from './firebase';
 import { needsSetup } from './training/setup';
 import {
-  clearDraft, clearSetup, deleteAllData, deleteGoal, deletePlan, deleteWeight, deleteWorkout, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
+  clearDraft, clearSetup, deleteAllData, deleteGoal, deletePlan, deleteWeight, deleteWorkout, importData, isGuest, loadProfile, saveExercise, saveGoal, savePlan, saveWeight, saveWorkout, updateProfile,
   watchExercises, watchGoals, watchPlans, watchProfile, watchWeights, watchWorkouts,
 } from './training/storage';
 
@@ -73,6 +73,7 @@ function Account({ user }: { user: User }) {
     deleteWeight: day => deleteWeight(db, uid, day),
     saveGoal: goal => saveGoal(db, uid, goal),
     deleteGoal: id => deleteGoal(db, uid, id),
+    importData: (imported, onProgress) => importData(db, uid, imported, onProgress),
     updateProfile: change => updateProfile(db, uid, change),
   }), [uid]);
 

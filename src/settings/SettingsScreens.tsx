@@ -4,7 +4,7 @@ import { Route } from '../app/route';
 import { AccountActions, AppActions, AppData, NOT_SAVED } from '../app/types';
 import { formatNumber, plural } from '../log/format';
 import { useMessage } from '../log/hooks';
-import { AskDialog, BackTo, BottomBar, Button, CARD, FIELD, Icon, PAGE, TITLE, Toast } from '../log/ui';
+import { AskDialog, BackTo, BottomBar, Button, CARD, COLUMN, FIELD, Icon, TITLE, Toast } from '../log/ui';
 import { TargetStepper, useMuscleTargets } from '../progress/useMuscleTargets';
 import { LIMITS } from '../training/draft';
 import { MUSCLES } from '../training/exerciseLibrary';
@@ -13,10 +13,10 @@ import { downloadOwnBackup } from '../training/ownBackup';
 import { nameError } from '../training/setup';
 import { parseNumber, Unit } from '../training/units';
 import { confirmed } from '../training/storage';
+import { ImportScreens } from './ImportScreens';
 
 const HOME: Route = { tab: 'Home', view: 'home' };
 const SETTINGS: Route = { tab: 'Home', view: 'settings' };
-const COLUMN = `${PAGE} mx-auto w-full max-w-[38.75rem] gap-[1.125rem] pt-5 pb-6`;
 
 export function SettingsScreens({ view, go, back, data, today, actions, account, unfinished }: {
   /** The open screen of the Home tab. Empty when another tab is open. */
@@ -99,6 +99,7 @@ export function SettingsScreens({ view, go, back, data, today, actions, account,
         <section className={CARD}>
           <h2 className="text-lg font-bold">Your data</h2>
           <Row title="Download my data" text="A file with everything you saved" onClick={download} />
+          <Row title="Import a backup" text="Bring in data from the old app" onClick={() => go({ tab: 'Home', view: 'import' })} />
         </section>
         <section className={CARD}>
           <h2 className="text-lg font-bold">Account</h2>
@@ -122,6 +123,8 @@ export function SettingsScreens({ view, go, back, data, today, actions, account,
           </ul>
         </main>
       )}
+
+      <ImportScreens view={view} go={go} back={back} data={data} today={today} actions={actions} />
 
       {view === 'delete' && <DeleteAccount onBack={() => back(SETTINGS)} onDownload={download} onDelete={account.deleteAccount} />}
 

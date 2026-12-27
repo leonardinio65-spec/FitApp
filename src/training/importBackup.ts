@@ -8,6 +8,8 @@ import { CustomExercise, Plan, Workout } from './workout';
 export interface ImportPreview extends ConversionResult {
   /** Sets in a workout that was started but never saved in the old app. They are not imported. */
   unfinishedSets: number;
+  /** Own exercises without a set or a plan. They are left out, so nobody has to answer for them. */
+  unusedExercises: number;
   /** Own exercises saved by an earlier import. They need no answer. */
   knownExercises: CustomExercise[];
 }
@@ -29,6 +31,9 @@ export interface ImportData {
   exercises: CustomExercise[];
 }
 
+const usedIds = ({ workouts, plans }: Pick<ImportPreview, 'workouts' | 'plans'>) =>
+  new Set([...workouts.flatMap(w => w.sets), ...plans.flatMap(p => p.items)].map(x => x.exerciseId));
+
 /** Null when the text isn't a backup from the old app. */
 export function readBackup(text: string): ImportPreview | null {
   let backup: Backup;
@@ -41,12 +46,17 @@ export function readBackup(text: string): ImportPreview | null {
   if (backup?.app !== 'ProTracker' || backup.version !== 1 || !lists.every(Array.isArray)) return null;
 
   const unfinished = (backup.unfinishedWorkout as { sets?: unknown } | null)?.sets;
+  const converted = convertOldData({
+    exercises: backup.exercises as unknown as Exercise[],
+    templates: backup.templates as unknown as WorkoutTemplate[],
+    sessions: backup.sessions as unknown as Parameters<typeof convertOldData>[0]['sessions'],
+  });
+  const used = usedIds(converted);
+  const customExercises = converted.customExercises.filter(e => used.has(e.id));
   return {
-    ...convertOldData({
-      exercises: backup.exercises as unknown as Exercise[],
-      templates: backup.templates as unknown as WorkoutTemplate[],
-      sessions: backup.sessions as unknown as Parameters<typeof convertOldData>[0]['sessions'],
-    }),
+    ...converted,
+    customExercises,
+    unusedExercises: converted.customExercises.length - customExercises.length,
     unfinishedSets: Array.isArray(unfinished) ? unfinished.length : 0,
     knownExercises: [],
   };
@@ -65,7 +75,7 @@ export function onlyNew(
   const workouts = preview.workouts.filter(w => !workoutIds.has(w.id));
   const plans = preview.plans.filter(p => !planIds.has(p.id));
   const usedInSets = new Set(workouts.flatMap(w => w.sets.map(s => s.exerciseId)));
-  const used = new Set([...usedInSets, ...plans.flatMap(p => p.items.map(i => i.exerciseId))]);
+  const used = usedIds({ workouts, plans });
   const known = new Set(exercises.map(e => e.id));
   const perHand = [...usedInSets].flatMap(id => {
     const exercise = getLibraryExercise(id) ?? exercises.find(e => e.id === id);
@@ -86,6 +96,9 @@ export function onlyNew(
   };
 }
 
+/** The database refuses empty names and names over 100 letters. */
+const nameFor = (name: string, fallback: string) => String(name ?? '').trim().slice(0, 100) || fallback;
+
 /** Throws when an exercise has no usable answer, because its numbers would be wrong. */
 export function applyAnswers(preview: ImportPreview, answers: ImportAnswers): ImportData {
   const newId = new Map<string, string>();
@@ -99,7 +112,7 @@ export function applyAnswers(preview: ImportPreview, answers: ImportAnswers): Im
     } else {
       const { group, load, main, helpers } = answer;
       if (load !== 'run' && main.length === 0) throw new Error(`No main muscle for exercise ${name}`);
-      exercises.push({ id, name, group, load, main, helpers });
+      exercises.push({ id, name: nameFor(name, 'Exercise'), group, load, main, helpers });
     }
   }
   const mapId = (id: string) => newId.get(id) ?? id;
@@ -118,12 +131,15 @@ export function applyAnswers(preview: ImportPreview, answers: ImportAnswers): Im
       const halve = answers.dumbbellWeights === 'both' && s.weight !== undefined && isPerHand(exerciseId);
       return { ...s, exerciseId, ...(halve && { weight: s.weight! / 2 }) };
     });
-    return { ...workout, sets };
+    return { ...workout, name: nameFor(workout.name, 'Workout'), sets };
   });
 
+  // A deleted exercise can't be trained, so plans leave it out.
+  const deleted = new Set(preview.report.deletedExerciseIds);
   const plans = preview.plans.map(plan => ({
     ...plan,
-    items: [...new Set(plan.items.map(i => mapId(i.exerciseId)))].map(exerciseId => ({ exerciseId, sets: [] })),
+    name: nameFor(plan.name, 'Plan'),
+    items: [...new Set(plan.items.map(i => mapId(i.exerciseId)))].filter(id => !deleted.has(id)).map(exerciseId => ({ exerciseId, sets: [] })),
   }));
 
   return { workouts, plans, exercises };

@@ -78,6 +78,8 @@ export const PAGE = 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4';
 export const NARROW = 'w-full lg:max-w-[37.5rem]';
 /** Centred on a laptop, full width on a phone. */
 export const WIDE = 'mx-auto w-full max-w-[65rem] lg:px-8';
+/** One narrow column, for settings and forms. */
+export const COLUMN = `${PAGE} mx-auto w-full max-w-[38.75rem] gap-[1.125rem] pt-5 pb-6`;
 export const CARD = 'flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4';
 export const TITLE = 'text-[2rem] leading-[1.12] font-extrabold wrap-anywhere';
 
